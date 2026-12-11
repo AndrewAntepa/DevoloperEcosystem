@@ -1,0 +1,83 @@
+# DevPulse Module
+
+## Monitored services API
+
+Base path: `/api/v1/devpulse/services`
+
+All endpoints require a valid `Authorization: Bearer <jwt>` header. Services are
+always scoped to the current user's `owner_id`.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/` | Creates a service and returns its API key once |
+| `GET` | `/` | Lists the current user's services; optional `?projectId=` filter |
+| `GET` | `/{id}/errors` | Returns the latest 100 errors of an owned service |
+
+### Create service
+
+```json
+{
+  "name": "Production API",
+  "projectId": "33333333-3333-3333-3333-333333333333"
+}
+```
+
+`projectId` is optional and is a logical reference to a DevVault project; there
+is no database foreign key between modules.
+
+Response: `201 Created`
+
+```json
+{
+  "id": "44444444-4444-4444-4444-444444444444",
+  "ownerId": "11111111-1111-1111-1111-111111111111",
+  "projectId": "33333333-3333-3333-3333-333333333333",
+  "name": "Production API",
+  "apiKey": "<plain API key, returned only once>",
+  "createdAt": "2026-12-12T00:00:00Z"
+}
+```
+
+Only the SHA-256 hash of the API key is persisted.
+
+## Error ingestion API
+
+`POST /api/v1/devpulse/ingest/errors`
+
+This endpoint does not use JWT. External applications authenticate with the
+plain API key in the `X-API-Key` header.
+
+```json
+{
+  "level": "ERROR",
+  "message": "Database unavailable",
+  "stackTrace": "java.sql.SQLException: ...",
+  "occurredAt": "2026-12-12T00:00:00Z"
+}
+```
+
+`level` is one of `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL`. `occurredAt` is
+optional and defaults to the current time. Response: `201 Created` with the
+stored error event. Invalid or missing API keys return `401 Unauthorized`.
+
+## Public module contract
+
+`com.developerecosystem.devpulse.api.MonitoringSummaryApi` exposes project
+monitoring totals for future DevVault integration:
+
+```java
+MonitoringSummary getSummary(UUID projectId);
+
+record MonitoringSummary(UUID projectId, long serviceCount, long errorCount) {
+}
+```
+
+## Database
+
+- Schema: `devpulse`
+- Migration: `modules/devpulse/src/main/resources/db/migration/devpulse/V1__create_monitoring_tables.sql`
+- Flyway history: isolated in the `devpulse` schema
+- Tables:
+  - `devpulse.monitored_services` — owner-scoped services with unique API key hash
+  - `devpulse.error_events` — errors with an internal FK to `monitored_services`
+- There is no FK from `project_id` to `devvault.projects`: modules are data-isolated.

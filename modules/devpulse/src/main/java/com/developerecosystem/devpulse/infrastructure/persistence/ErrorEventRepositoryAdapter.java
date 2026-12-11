@@ -1,0 +1,49 @@
+package com.developerecosystem.devpulse.infrastructure.persistence;
+
+import com.developerecosystem.devpulse.domain.error.ErrorEvent;
+import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class ErrorEventRepositoryAdapter implements ErrorEventRepository {
+
+    private final ErrorEventJpaRepository errorEventJpaRepository;
+
+    public ErrorEventRepositoryAdapter(ErrorEventJpaRepository errorEventJpaRepository) {
+        this.errorEventJpaRepository = errorEventJpaRepository;
+    }
+
+    @Override
+    public ErrorEvent save(ErrorEvent event) {
+        return errorEventJpaRepository.save(ErrorEventJpaEntity.fromDomain(event)).toDomain();
+    }
+
+    @Override
+    public List<ErrorEvent> findLatestByServiceId(UUID serviceId, int limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("limit must be positive");
+        }
+
+        PageRequest pageRequest = PageRequest.of(
+                0,
+                limit,
+                Sort.by(Sort.Direction.DESC, "occurredAt")
+        );
+        return errorEventJpaRepository.findAllByServiceId(serviceId, pageRequest).stream()
+                .map(ErrorEventJpaEntity::toDomain)
+                .toList();
+    }
+
+    @Override
+    public long countByServiceIdIn(Collection<UUID> serviceIds) {
+        if (serviceIds.isEmpty()) {
+            return 0;
+        }
+        return errorEventJpaRepository.countByServiceIdIn(serviceIds);
+    }
+}
