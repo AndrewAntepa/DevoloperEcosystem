@@ -2,6 +2,7 @@ package com.developerecosystem.devpulse.application.service;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
+import com.developerecosystem.devpulse.application.cache.MonitoringSummaryCacheEvictor;
 import com.developerecosystem.devpulse.application.security.ApiKeyManager;
 import com.developerecosystem.devpulse.domain.error.ErrorEvent;
 import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
@@ -20,15 +21,21 @@ public class ErrorIngestionService {
     private final MonitoredServiceRepository serviceRepository;
     private final ErrorEventRepository errorEventRepository;
     private final ApiKeyManager apiKeyManager;
+    private final IngestRateLimiter rateLimiter;
+    private final MonitoringSummaryCacheEvictor cacheEvictor;
 
     public ErrorIngestionService(
             MonitoredServiceRepository serviceRepository,
             ErrorEventRepository errorEventRepository,
-            ApiKeyManager apiKeyManager
+            ApiKeyManager apiKeyManager,
+            IngestRateLimiter rateLimiter,
+            MonitoringSummaryCacheEvictor cacheEvictor
     ) {
         this.serviceRepository = serviceRepository;
         this.errorEventRepository = errorEventRepository;
         this.apiKeyManager = apiKeyManager;
+        this.rateLimiter = rateLimiter;
+        this.cacheEvictor = cacheEvictor;
     }
 
     public ErrorEvent ingest(
@@ -45,6 +52,8 @@ public class ErrorIngestionService {
         MonitoredService service = serviceRepository.findByApiKeyHash(apiKeyManager.hash(apiKey))
                 .orElseThrow(InvalidApiKeyException::new);
 
+        rateLimiter.checkAllowed(service.id());
+
         ErrorEvent event = ErrorEvent.create(
                 service.id(),
                 level,
@@ -52,6 +61,11 @@ public class ErrorIngestionService {
                 stackTrace,
                 occurredAt
         );
-        return errorEventRepository.save(event);
+        ErrorEvent saved = errorEventRepository.save(event);
+
+        if (service.projectId() != null) {
+            cacheEvictor.evict(service.projectId());
+        }
+        return saved;
     }
 }

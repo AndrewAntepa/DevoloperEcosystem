@@ -1,5 +1,6 @@
 package com.developerecosystem.devpulse.api;
 
+import java.io.Serializable;
 import java.util.UUID;
 
 /**
@@ -9,6 +10,12 @@ public interface MonitoringSummaryApi {
 
     MonitoringSummary getSummary(UUID projectId);
 
-    record MonitoringSummary(UUID projectId, long serviceCount, long errorCount) {
+    record MonitoringSummary(
+            UUID projectId,
+            long serviceCount,
+            long errorCount
+    ) implements Serializable {
+
+        private static final long serialVersionUID = 1L;
     }
 }

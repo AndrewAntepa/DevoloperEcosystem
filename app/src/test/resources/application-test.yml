@@ -20,7 +20,19 @@ spring:
     create-schemas: true
     locations: classpath:db/migration/core
 
+  cache:
+    type: simple
+
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+
 core:
   jwt:
     secret: test-only-jwt-secret-0123456789abcdef0123456789abcdef
     expiration: 1h
+
+ecosystem:
+  redis:
+    enabled: false

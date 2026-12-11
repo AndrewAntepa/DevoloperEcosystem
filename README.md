@@ -81,12 +81,29 @@ java -jar app/target/app-0.1.0-SNAPSHOT.jar --ecosystem.modules.devpulse.enabled
 Без `devpulse` модуль `devvault` продолжает работать, но его `overview`
 возвращается без блока `monitoring`.
 
+## Кэширование и Rate Limiting
+
+Сводка мониторинга кэшируется в `monitoringSummary` на 60 секунд. Кэш
+инвалидируется при создании сервиса и при приёме новой ошибки, если сервис
+привязан к проекту.
+
+Приём ошибок ограничен по количеству запросов на сервис —
+`ecosystem.devpulse.ingest-rate-limit-per-minute` (по умолчанию `60`). При
+превышении возвращается `429 Too Many Requests` в формате `ProblemDetail`.
+
+- при `ecosystem.redis.enabled=true` используется Redis (`StringRedisTemplate`);
+- при `ecosystem.redis.enabled=false` — in-memory limiter.
+
+Тестовый профиль использует `spring.cache.type=simple`, отключает Redis
+автоконфигурацию и работает без Docker.
+
 ## Стек
 
 - Java 21
 - Spring Boot 3.x
 - Spring Security + JWT (`jjwt`)
 - Spring Data JPA + PostgreSQL
+- Spring Cache + Redis
 - Flyway
 - H2 (только тесты)
 - springdoc-openapi / Swagger UI
@@ -107,8 +124,8 @@ java -jar app/target/app-0.1.0-SNAPSHOT.jar --ecosystem.modules.devpulse.enabled
 docker compose up -d
 ```
 
-Поднимаются PostgreSQL 17 и Redis 7. Приложение использует PostgreSQL; Redis
-подготовлен для следующих модулей.
+Поднимаются PostgreSQL 17 и Redis 7. Приложение использует PostgreSQL для данных,
+а Redis — для кэша мониторинга и rate limiting.
 
 Параметры по умолчанию совпадают с `application.yml`:
 
@@ -143,6 +160,10 @@ java -jar app/target/app-0.1.0-SNAPSHOT.jar
 | `DB_PASSWORD` | Пароль БД | `devecosystem` |
 | `JWT_SECRET` | Секрет подписи JWT | development-only значение |
 | `JWT_EXPIRATION` | Время жизни токена | `1h` |
+| `REDIS_HOST` | Хост Redis | `localhost` |
+| `REDIS_PORT` | Порт Redis | `6379` |
+| `ECOSYSTEM_REDIS_ENABLED` | Использовать Redis для rate limiting | `true` |
+| `ECOSYSTEM_DEVPULSE_INGEST_RATE_LIMIT_PER_MINUTE` | Лимит ingest на сервис | `60` |
 | `SERVER_PORT` | Порт приложения | `8080` |
 
 Для окружений, отличных от локального, обязательно задайте собственный
