@@ -1,5 +1,7 @@
 package com.developerecosystem.devvault.api.project;
 
+import com.developerecosystem.devvault.application.project.ProjectOverview;
+import com.developerecosystem.devvault.application.project.ProjectOverviewService;
 import com.developerecosystem.devvault.application.project.ProjectService;
 import com.developerecosystem.devvault.domain.project.Project;
 import jakarta.validation.Valid;
@@ -22,9 +24,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProjectController {
 
     private final ProjectService projectService;
+    private final ProjectOverviewService projectOverviewService;
 
-    public ProjectController(ProjectService projectService) {
+    public ProjectController(
+            ProjectService projectService,
+            ProjectOverviewService projectOverviewService
+    ) {
         this.projectService = projectService;
+        this.projectOverviewService = projectOverviewService;
     }
 
     @PostMapping
@@ -52,6 +59,18 @@ public class ProjectController {
     @GetMapping("/{projectId}")
     public ProjectResponse get(Authentication authentication, @PathVariable UUID projectId) {
         return ProjectResponse.from(projectService.get(currentUserId(authentication), projectId));
+    }
+
+    @GetMapping("/{projectId}/overview")
+    public ProjectOverviewResponse overview(
+            Authentication authentication,
+            @PathVariable UUID projectId
+    ) {
+        ProjectOverview overview = projectOverviewService.getOverview(
+                currentUserId(authentication),
+                projectId
+        );
+        return ProjectOverviewResponse.from(overview);
     }
 
     @PatchMapping("/{projectId}")

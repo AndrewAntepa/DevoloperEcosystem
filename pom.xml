@@ -22,8 +22,9 @@
     <modules>
         <module>shared</module>
         <module>core</module>
-        <module>modules/devvault</module>
         <module>modules/devpulse</module>
+        <module>modules/devvault</module>
+        <module>modules/appdock</module>
         <module>app</module>
     </modules>
 
@@ -56,6 +57,11 @@
             <dependency>
                 <groupId>com.developerecosystem</groupId>
                 <artifactId>devpulse</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.developerecosystem</groupId>
+                <artifactId>appdock</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

@@ -1,0 +1,63 @@
+# AppDock Module
+
+## Servers API
+
+Base path: `/api/v1/appdock/servers`
+
+All endpoints require a valid `Authorization: Bearer <jwt>` header and are
+scoped to the current user's `owner_id`.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/` | Registers a server |
+| `GET` | `/` | Lists the current user's servers |
+
+### Create server
+
+```json
+{
+  "name": "Production API",
+  "host": "api.example.com",
+  "environment": "PROD"
+}
+```
+
+`environment` is one of `DEV`, `STAGING`, `PROD`. Response: `201 Created`.
+
+## Deployments API
+
+Base path: `/api/v1/appdock/deployments`
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/` | Registers a deployment and publishes an event |
+| `GET` | `/` | Lists deployments; optional `?projectId=` and `?serverId=` filters |
+
+### Create deployment
+
+```json
+{
+  "serverId": "44444444-4444-4444-4444-444444444444",
+  "projectId": "33333333-3333-3333-3333-333333333333",
+  "version": "1.4.0",
+  "status": "SUCCESS"
+}
+```
+
+`projectId` is optional and is a logical reference to DevVault (no database FK).
+`status` defaults to `SUCCESS` and accepts `PENDING`, `IN_PROGRESS`, `SUCCESS`,
+`FAILED`, `ROLLED_BACK`.
+
+After a successful save, the infrastructure adapter
+`SpringDeploymentEventPublisher` publishes `DeploymentCompletedEvent` through
+`ApplicationEventPublisher`.
+
+## Database
+
+- Schema: `appdock`
+- Migration: `modules/appdock/src/main/resources/db/migration/appdock/V1__create_appdock_tables.sql`
+- Flyway history: isolated in the `appdock` schema
+- Tables:
+  - `appdock.servers`
+  - `appdock.deployments` with an internal FK to `appdock.servers`
+- `deployments.project_id` is intentionally not linked to `devvault.projects`.
