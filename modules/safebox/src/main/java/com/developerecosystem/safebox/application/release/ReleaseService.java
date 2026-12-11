@@ -1,0 +1,48 @@
+package com.developerecosystem.safebox.application.release;
+
+import com.developerecosystem.safebox.domain.release.Release;
+import com.developerecosystem.safebox.domain.release.ReleaseRepository;
+import com.developerecosystem.shared.event.DeploymentCompletedEvent;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class ReleaseService {
+
+    private final ReleaseRepository releaseRepository;
+
+    public ReleaseService(ReleaseRepository releaseRepository) {
+        this.releaseRepository = releaseRepository;
+    }
+
+    public Optional<Release> registerFromDeployment(DeploymentCompletedEvent event) {
+        Objects.requireNonNull(event, "event must not be null");
+
+        if (releaseRepository.existsByDeploymentId(event.deploymentId())) {
+            return Optional.empty();
+        }
+
+        Release release = Release.create(
+                event.ownerId(),
+                event.projectId(),
+                event.deploymentId(),
+                event.version(),
+                null,
+                event.completedAt()
+        );
+        return Optional.of(releaseRepository.save(release));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Release> list(UUID ownerId, UUID projectId) {
+        if (projectId == null) {
+            return releaseRepository.findAllByOwnerId(ownerId);
+        }
+        return releaseRepository.findAllByOwnerIdAndProjectId(ownerId, projectId);
+    }
+}

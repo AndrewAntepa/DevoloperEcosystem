@@ -1,0 +1,56 @@
+# SafeBox Module
+
+## Backups API
+
+Base path: `/api/v1/safebox/backups`
+
+All endpoints require a valid `Authorization: Bearer <jwt>` header. Resources are
+scoped to the current user's `owner_id`.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/` | Registers a backup |
+| `GET` | `/` | Lists backups; optional `?projectId=` filter |
+
+### Create backup
+
+```json
+{
+  "projectId": "33333333-3333-3333-3333-333333333333",
+  "label": "Nightly backup",
+  "storagePath": "/backups/nightly.tar.gz",
+  "checksumSha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+}
+```
+
+`projectId` is optional and is a logical reference to DevVault (no database FK).
+Response: `201 Created`.
+
+## Releases API
+
+Base path: `/api/v1/safebox/releases`
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/` | Lists releases; optional `?projectId=` filter |
+
+Releases are created automatically from `DeploymentCompletedEvent`; there is no
+public create-release endpoint. The listener is idempotent by `deploymentId`,
+so a repeated event does not create a duplicate release.
+
+## AppDock integration
+
+`DeploymentCompletedEventListener` in the infrastructure layer consumes
+`com.developerecosystem.shared.event.DeploymentCompletedEvent` and calls
+`ReleaseService.registerFromDeployment`. The release stores the event owner,
+project, deployment id, version and completion time.
+
+## Database
+
+- Schema: `safebox`
+- Migration: `modules/safebox/src/main/resources/db/migration/safebox/V1__create_safebox_tables.sql`
+- Flyway history: isolated in the `safebox` schema
+- Tables:
+  - `safebox.backups`
+  - `safebox.releases` with a nullable FK to `safebox.backups`
+- `deployment_id` is unique, and `project_id` has no cross-module FK.
