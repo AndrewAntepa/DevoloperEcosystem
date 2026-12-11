@@ -25,6 +25,7 @@
         <module>modules/devpulse</module>
         <module>modules/devvault</module>
         <module>modules/appdock</module>
+        <module>modules/safebox</module>
         <module>app</module>
     </modules>
 
@@ -62,6 +63,11 @@
             <dependency>
                 <groupId>com.developerecosystem</groupId>
                 <artifactId>appdock</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.developerecosystem</groupId>
+                <artifactId>safebox</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

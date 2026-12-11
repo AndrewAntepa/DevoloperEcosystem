@@ -13,7 +13,7 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 @Configuration
 public class DatabaseMigrationConfig {
 
-    private static final List<String> MODULE_SCHEMAS = List.of("devvault", "devpulse", "appdock");
+    private static final List<String> MODULE_SCHEMAS = List.of("devvault", "devpulse", "appdock", "safebox");
 
     @Bean
     public FlywayMigrationStrategy moduleFlywayMigrationStrategy(DataSource dataSource) {

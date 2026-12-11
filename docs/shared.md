@@ -22,3 +22,6 @@ public record DeploymentCompletedEvent(
 `projectId` may be `null` because a deployment does not have to reference a
 DevVault project. Other modules should consume this event through a shared
 application event listener and must not access AppDock internals directly.
+
+SafeBox consumes this event to create release records idempotently by
+`deploymentId`.
