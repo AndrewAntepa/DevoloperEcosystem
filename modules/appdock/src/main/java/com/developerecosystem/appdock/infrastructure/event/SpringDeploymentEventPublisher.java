@@ -1,0 +1,29 @@
+package com.developerecosystem.appdock.infrastructure.event;
+
+import com.developerecosystem.appdock.application.deployment.DeploymentEventPublisher;
+import com.developerecosystem.appdock.domain.deployment.Deployment;
+import com.developerecosystem.shared.event.DeploymentCompletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Component;
+
+@Component
+public class SpringDeploymentEventPublisher implements DeploymentEventPublisher {
+
+    private final ApplicationEventPublisher eventPublisher;
+
+    public SpringDeploymentEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    public void publish(Deployment deployment) {
+        eventPublisher.publishEvent(new DeploymentCompletedEvent(
+                deployment.id(),
+                deployment.projectId(),
+                deployment.serverId(),
+                deployment.ownerId(),
+                deployment.version(),
+                deployment.deployedAt()
+        ));
+    }
+}

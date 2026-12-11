@@ -13,6 +13,7 @@ Access to a project owned by another user returns `404 Not Found`.
 | `POST` | `/` | Creates a project for the current user |
 | `GET` | `/` | Lists projects of the current user |
 | `GET` | `/{id}` | Returns one project of the current user |
+| `GET` | `/{id}/overview` | Returns the project plus optional DevPulse monitoring summary |
 | `PATCH` | `/{id}` | Updates supplied fields of a project |
 | `DELETE` | `/{id}` | Deletes a project of the current user |
 
@@ -46,6 +47,33 @@ field. Response: `200 OK` with the updated project.
   "updatedAt": "2026-12-12T00:00:00Z"
 }
 ```
+
+### Project overview
+
+`GET /api/v1/devvault/projects/{id}/overview` returns the project and, when the
+DevPulse module is available, its monitoring summary.
+
+```json
+{
+  "project": {
+    "id": "7f3c6b7e-6b9a-4f7e-9d2a-1a2b3c4d5e6f",
+    "ownerId": "11111111-1111-1111-1111-111111111111",
+    "name": "Developer Ecosystem",
+    "description": "Modular monolith",
+    "repoUrl": "https://github.com/example/developer-ecosystem",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "updatedAt": "2026-12-12T00:00:00Z"
+  },
+  "monitoring": {
+    "serviceCount": 2,
+    "errorCount": 5
+  }
+}
+```
+
+DevVault depends only on the public `com.developerecosystem.devpulse.api`
+package and injects `Optional<MonitoringSummaryApi>`. Without a DevPulse bean the
+`monitoring` field is omitted.
 
 ## Database
 
