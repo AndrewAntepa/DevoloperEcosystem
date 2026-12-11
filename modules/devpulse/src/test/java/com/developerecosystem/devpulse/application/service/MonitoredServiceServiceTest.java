@@ -1,0 +1,133 @@
+package com.developerecosystem.devpulse.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+
+import com.developerecosystem.devpulse.application.security.ApiKeyManager;
+import com.developerecosystem.devpulse.domain.error.ErrorEvent;
+import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
+import com.developerecosystem.devpulse.domain.error.ErrorLevel;
+import com.developerecosystem.devpulse.domain.service.MonitoredService;
+import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class MonitoredServiceServiceTest {
+
+    private static final UUID OWNER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID OTHER_OWNER_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final UUID PROJECT_ID = UUID.fromString("33333333-3333-3333-3333-333333333333");
+    private static final UUID SERVICE_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    private static final Instant CREATED_AT = Instant.parse("2026-01-01T00:00:00Z");
+
+    @Mock
+    private MonitoredServiceRepository serviceRepository;
+
+    @Mock
+    private ErrorEventRepository errorEventRepository;
+
+    @Mock
+    private ApiKeyManager apiKeyManager;
+
+    @InjectMocks
+    private MonitoredServiceService monitoredServiceService;
+
+    @Test
+    void createServiceStoresHashAndReturnsPlainApiKeyOnce() {
+        given(apiKeyManager.generate()).willReturn("plain-api-key");
+        given(apiKeyManager.hash("plain-api-key")).willReturn("api-key-hash");
+        given(serviceRepository.save(any(MonitoredService.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+
+        CreatedService created = monitoredServiceService.createService(
+                OWNER_ID,
+                PROJECT_ID,
+                "  Production API  "
+        );
+
+        assertThat(created.apiKey()).isEqualTo("plain-api-key");
+        assertThat(created.service().id()).isNotNull();
+        assertThat(created.service().ownerId()).isEqualTo(OWNER_ID);
+        assertThat(created.service().projectId()).isEqualTo(PROJECT_ID);
+        assertThat(created.service().name()).isEqualTo("Production API");
+        assertThat(created.service().apiKeyHash()).isEqualTo("api-key-hash");
+        assertThat(created.service().apiKeyHash()).isNotEqualTo(created.apiKey());
+    }
+
+    @Test
+    void listServicesReturnsOnlyCurrentOwnerServices() {
+        List<MonitoredService> services = List.of(service("First"), service("Second"));
+        given(serviceRepository.findAllByOwnerId(OWNER_ID)).willReturn(services);
+
+        assertThat(monitoredServiceService.listServices(OWNER_ID, null))
+                .containsExactlyElementsOf(services);
+    }
+
+    @Test
+    void listServicesFiltersByProjectIdForCurrentOwner() {
+        List<MonitoredService> services = List.of(service("First"));
+        given(serviceRepository.findAllByOwnerIdAndProjectId(OWNER_ID, PROJECT_ID))
+                .willReturn(services);
+
+        assertThat(monitoredServiceService.listServices(OWNER_ID, PROJECT_ID))
+                .containsExactlyElementsOf(services);
+    }
+
+    @Test
+    void listErrorsReturnsErrorsOfOwnedService() {
+        MonitoredService service = service("API");
+        List<ErrorEvent> errors = List.of(errorEvent());
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OWNER_ID))
+                .willReturn(Optional.of(service));
+        given(errorEventRepository.findLatestByServiceId(SERVICE_ID, MonitoredServiceService.ERROR_HISTORY_LIMIT))
+                .willReturn(errors);
+
+        assertThat(monitoredServiceService.listErrors(OWNER_ID, SERVICE_ID))
+                .containsExactlyElementsOf(errors);
+    }
+
+    @Test
+    void listErrorsReturnsNotFoundForForeignOwnerAndDoesNotReadErrors() {
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OTHER_OWNER_ID))
+                .willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> monitoredServiceService.listErrors(OTHER_OWNER_ID, SERVICE_ID))
+                .isInstanceOf(ServiceNotFoundException.class);
+
+        then(serviceRepository).should().findByIdAndOwnerId(SERVICE_ID, OTHER_OWNER_ID);
+        then(errorEventRepository).shouldHaveNoInteractions();
+    }
+
+    private static MonitoredService service(String name) {
+        return new MonitoredService(
+                SERVICE_ID,
+                OWNER_ID,
+                PROJECT_ID,
+                name,
+                "api-key-hash",
+                CREATED_AT
+        );
+    }
+
+    private static ErrorEvent errorEvent() {
+        return new ErrorEvent(
+                UUID.randomUUID(),
+                SERVICE_ID,
+                ErrorLevel.ERROR,
+                "Failure",
+                "stack",
+                CREATED_AT
+        );
+    }
+}
