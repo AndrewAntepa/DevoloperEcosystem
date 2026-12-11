@@ -22,6 +22,7 @@
     <modules>
         <module>shared</module>
         <module>core</module>
+        <module>modules/devvault</module>
         <module>app</module>
     </modules>
 
@@ -31,6 +32,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <jjwt.version>0.12.6</jjwt.version>
+        <archunit.version>1.5.1</archunit.version>
     </properties>
 
     <dependencyManagement>
@@ -43,6 +45,11 @@
             <dependency>
                 <groupId>com.developerecosystem</groupId>
                 <artifactId>core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.developerecosystem</groupId>
+                <artifactId>devvault</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
