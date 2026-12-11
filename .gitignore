@@ -16,4 +16,9 @@ Thumbs.db
 
 # Local environment
 .env
+.env.*
+application-local.yml
 *.log
+logs/
+*.class
+*.pid
