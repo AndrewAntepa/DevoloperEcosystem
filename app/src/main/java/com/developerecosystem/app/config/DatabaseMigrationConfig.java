@@ -7,6 +7,7 @@ import org.flywaydb.core.Flyway;
 import org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
@@ -16,11 +17,24 @@ public class DatabaseMigrationConfig {
     private static final List<String> MODULE_SCHEMAS = List.of("devvault", "devpulse", "appdock", "safebox");
 
     @Bean
-    public FlywayMigrationStrategy moduleFlywayMigrationStrategy(DataSource dataSource) {
+    public FlywayMigrationStrategy moduleFlywayMigrationStrategy(
+            DataSource dataSource,
+            Environment environment
+    ) {
         return coreFlyway -> {
             coreFlyway.migrate();
-            MODULE_SCHEMAS.forEach(module -> migrateModule(dataSource, module));
+            MODULE_SCHEMAS.stream()
+                    .filter(module -> isModuleEnabled(environment, module))
+                    .forEach(module -> migrateModule(dataSource, module));
         };
+    }
+
+    private static boolean isModuleEnabled(Environment environment, String module) {
+        return environment.getProperty(
+                "ecosystem.modules." + module + ".enabled",
+                Boolean.class,
+                true
+        );
     }
 
     private static void migrateModule(DataSource dataSource, String module) {

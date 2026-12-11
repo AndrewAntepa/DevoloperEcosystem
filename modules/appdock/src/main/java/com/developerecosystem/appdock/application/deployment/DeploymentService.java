@@ -1,5 +1,7 @@
 package com.developerecosystem.appdock.application.deployment;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.appdock.application.server.ServerNotFoundException;
 import com.developerecosystem.appdock.domain.deployment.Deployment;
 import com.developerecosystem.appdock.domain.deployment.DeploymentRepository;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@ConditionalOnProperty(prefix = "ecosystem.modules.appdock", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class DeploymentService {
 
     private static final DeploymentStatus DEFAULT_STATUS = DeploymentStatus.SUCCESS;

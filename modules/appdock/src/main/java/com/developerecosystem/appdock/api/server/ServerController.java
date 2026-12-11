@@ -1,5 +1,7 @@
 package com.developerecosystem.appdock.api.server;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.appdock.application.server.ServerService;
 import com.developerecosystem.appdock.domain.server.Server;
 import jakarta.validation.Valid;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/appdock/servers")
+@ConditionalOnProperty(prefix = "ecosystem.modules.appdock", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ServerController {
 
     private final ServerService serverService;

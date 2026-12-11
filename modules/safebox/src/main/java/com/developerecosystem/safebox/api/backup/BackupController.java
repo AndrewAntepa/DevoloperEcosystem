@@ -1,5 +1,7 @@
 package com.developerecosystem.safebox.api.backup;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.safebox.application.backup.BackupService;
 import com.developerecosystem.safebox.domain.backup.Backup;
 import jakarta.validation.Valid;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/safebox/backups")
+@ConditionalOnProperty(prefix = "ecosystem.modules.safebox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class BackupController {
 
     private final BackupService backupService;

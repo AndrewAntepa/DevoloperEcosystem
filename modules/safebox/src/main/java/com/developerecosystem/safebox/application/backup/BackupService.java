@@ -1,5 +1,7 @@
 package com.developerecosystem.safebox.application.backup;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.safebox.domain.backup.Backup;
 import com.developerecosystem.safebox.domain.backup.BackupRepository;
 import java.util.List;
@@ -9,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@ConditionalOnProperty(prefix = "ecosystem.modules.safebox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class BackupService {
 
     private final BackupRepository backupRepository;

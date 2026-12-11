@@ -1,5 +1,7 @@
 package com.developerecosystem.devpulse.application.security;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -10,6 +12,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(prefix = "ecosystem.modules.devpulse", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ApiKeyManager {
 
     private static final int KEY_BYTES = 32;
