@@ -1,5 +1,7 @@
 package com.developerecosystem.devvault.infrastructure.persistence;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devvault.domain.project.Project;
 import com.developerecosystem.devvault.domain.project.ProjectRepository;
 import java.util.List;
@@ -8,6 +10,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@ConditionalOnProperty(prefix = "ecosystem.modules.devvault", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ProjectRepositoryAdapter implements ProjectRepository {
 
     private final ProjectJpaRepository projectJpaRepository;

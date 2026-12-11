@@ -1,5 +1,7 @@
 package com.developerecosystem.devvault.application.project;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devpulse.api.MonitoringSummaryApi;
 import com.developerecosystem.devpulse.api.MonitoringSummaryApi.MonitoringSummary;
 import com.developerecosystem.devvault.domain.project.Project;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
+@ConditionalOnProperty(prefix = "ecosystem.modules.devvault", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ProjectOverviewService {
 
     private final ProjectService projectService;

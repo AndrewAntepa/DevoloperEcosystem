@@ -1,5 +1,7 @@
 package com.developerecosystem.devpulse.infrastructure.persistence;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devpulse.domain.service.MonitoredService;
 import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
 import java.util.List;
@@ -8,6 +10,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@ConditionalOnProperty(prefix = "ecosystem.modules.devpulse", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class MonitoredServiceRepositoryAdapter implements MonitoredServiceRepository {
 
     private final MonitoredServiceJpaRepository serviceJpaRepository;

@@ -1,5 +1,7 @@
 package com.developerecosystem.safebox.application.release;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.safebox.domain.release.Release;
 import com.developerecosystem.safebox.domain.release.ReleaseRepository;
 import com.developerecosystem.shared.event.DeploymentCompletedEvent;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@ConditionalOnProperty(prefix = "ecosystem.modules.safebox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ReleaseService {
 
     private final ReleaseRepository releaseRepository;

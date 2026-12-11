@@ -1,5 +1,7 @@
 package com.developerecosystem.devvault.api.project;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devvault.application.project.ProjectOverview;
 import com.developerecosystem.devvault.application.project.ProjectOverviewService;
 import com.developerecosystem.devvault.application.project.ProjectService;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/devvault/projects")
+@ConditionalOnProperty(prefix = "ecosystem.modules.devvault", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ProjectController {
 
     private final ProjectService projectService;

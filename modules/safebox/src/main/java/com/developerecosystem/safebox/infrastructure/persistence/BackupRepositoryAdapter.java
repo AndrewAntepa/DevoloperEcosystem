@@ -1,5 +1,7 @@
 package com.developerecosystem.safebox.infrastructure.persistence;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.safebox.domain.backup.Backup;
 import com.developerecosystem.safebox.domain.backup.BackupRepository;
 import java.util.List;
@@ -7,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@ConditionalOnProperty(prefix = "ecosystem.modules.safebox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class BackupRepositoryAdapter implements BackupRepository {
 
     private final BackupJpaRepository backupJpaRepository;

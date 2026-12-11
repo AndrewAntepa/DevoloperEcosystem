@@ -1,5 +1,7 @@
 package com.developerecosystem.safebox.infrastructure.persistence;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.safebox.domain.release.Release;
 import com.developerecosystem.safebox.domain.release.ReleaseRepository;
 import java.util.List;
@@ -7,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@ConditionalOnProperty(prefix = "ecosystem.modules.safebox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ReleaseRepositoryAdapter implements ReleaseRepository {
 
     private final ReleaseJpaRepository releaseJpaRepository;

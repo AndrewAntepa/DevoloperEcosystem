@@ -1,5 +1,7 @@
 package com.developerecosystem.devpulse.api.service;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devpulse.api.error.ErrorEventResponse;
 import com.developerecosystem.devpulse.application.service.CreatedService;
 import com.developerecosystem.devpulse.application.service.MonitoredServiceService;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/devpulse/services")
+@ConditionalOnProperty(prefix = "ecosystem.modules.devpulse", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class MonitoredServiceController {
 
     private final MonitoredServiceService monitoredServiceService;

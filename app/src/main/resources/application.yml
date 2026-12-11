@@ -31,3 +31,14 @@ core:
     # Development-only default. Always override with JWT_SECRET outside local runs.
     secret: ${JWT_SECRET:dev-only-jwt-secret-change-me-0123456789abcdef0123456789abcdef}
     expiration: ${JWT_EXPIRATION:1h}
+
+ecosystem:
+  modules:
+    devvault:
+      enabled: true
+    devpulse:
+      enabled: true
+    appdock:
+      enabled: true
+    safebox:
+      enabled: true

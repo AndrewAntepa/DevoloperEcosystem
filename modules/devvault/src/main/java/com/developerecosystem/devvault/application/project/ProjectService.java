@@ -1,5 +1,7 @@
 package com.developerecosystem.devvault.application.project;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devvault.domain.project.Project;
 import com.developerecosystem.devvault.domain.project.ProjectRepository;
 import java.time.Instant;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@ConditionalOnProperty(prefix = "ecosystem.modules.devvault", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ProjectService {
 
     private final ProjectRepository projectRepository;

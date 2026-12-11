@@ -1,5 +1,7 @@
 package com.developerecosystem.appdock.api.deployment;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.appdock.application.deployment.DeploymentService;
 import com.developerecosystem.appdock.domain.deployment.Deployment;
 import jakarta.validation.Valid;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/appdock/deployments")
+@ConditionalOnProperty(prefix = "ecosystem.modules.appdock", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class DeploymentController {
 
     private final DeploymentService deploymentService;

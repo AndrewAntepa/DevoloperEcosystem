@@ -1,5 +1,7 @@
 package com.developerecosystem.devpulse.api;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devpulse.application.service.InvalidApiKeyException;
 import com.developerecosystem.devpulse.application.service.ServiceNotFoundException;
 import org.springframework.http.HttpStatus;
@@ -8,6 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
+@ConditionalOnProperty(prefix = "ecosystem.modules.devpulse", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class DevPulseExceptionHandler {
 
     @ExceptionHandler(ServiceNotFoundException.class)

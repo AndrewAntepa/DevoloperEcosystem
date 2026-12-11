@@ -1,5 +1,7 @@
 package com.developerecosystem.devpulse.application.service;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.devpulse.application.security.ApiKeyManager;
 import com.developerecosystem.devpulse.domain.error.ErrorEvent;
 import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@ConditionalOnProperty(prefix = "ecosystem.modules.devpulse", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ErrorIngestionService {
 
     private final MonitoredServiceRepository serviceRepository;

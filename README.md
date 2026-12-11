@@ -1,5 +1,7 @@
 # Developer Ecosystem
 
+[![CI](https://github.com/AndrewAntepa/DevoloperEcosystem/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/AndrewAntepa/DevoloperEcosystem/actions/workflows/ci.yml)
+
 Модульный монолит для управления разработкой: авторизация, проекты, мониторинг,
 деплой и резервные копии. Все бизнес-модули живут в одном приложении, но
 изолированы по пакетам, схемам PostgreSQL и публичным контрактам.
@@ -39,6 +41,45 @@
 - `devvault` опционально читает сводку из `devpulse.api.MonitoringSummaryApi`;
 - `appdock` публикует `DeploymentCompletedEvent` из `shared`;
 - `safebox` слушает это событие и автоматически создаёт релиз.
+
+## Feature Toggles
+
+Бизнес-модули можно включать и выключать через `ecosystem.modules.*.enabled`.
+По умолчанию все флаги включены.
+
+| Property | Модуль | По умолчанию |
+|---|---|---|
+| `ecosystem.modules.devvault.enabled` | `devvault` | `true` |
+| `ecosystem.modules.devpulse.enabled` | `devpulse` | `true` |
+| `ecosystem.modules.appdock.enabled` | `appdock` | `true` |
+| `ecosystem.modules.safebox.enabled` | `safebox` | `true` |
+
+Отключённый модуль не регистрирует свои контроллеры, сервисы, репозитории и
+слушатели событий, а его Flyway-миграции не выполняются. Например:
+
+```bash
+ECOSYSTEM_MODULES_DEVPULSE_ENABLED=false java -jar app/target/app-0.1.0-SNAPSHOT.jar
+```
+
+или:
+
+```bash
+java -jar app/target/app-0.1.0-SNAPSHOT.jar --ecosystem.modules.devpulse.enabled=false
+```
+
+Статус модулей доступен через защищённый `GET /api/v1/core/modules`:
+
+```json
+[
+  {"name": "devvault", "enabled": true},
+  {"name": "devpulse", "enabled": false},
+  {"name": "appdock", "enabled": true},
+  {"name": "safebox", "enabled": true}
+]
+```
+
+Без `devpulse` модуль `devvault` продолжает работать, но его `overview`
+возвращается без блока `monitoring`.
 
 ## Стек
 

@@ -1,5 +1,7 @@
 package com.developerecosystem.appdock.application.server;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.appdock.domain.server.Environment;
 import com.developerecosystem.appdock.domain.server.Server;
 import com.developerecosystem.appdock.domain.server.ServerRepository;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@ConditionalOnProperty(prefix = "ecosystem.modules.appdock", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ServerService {
 
     private final ServerRepository serverRepository;

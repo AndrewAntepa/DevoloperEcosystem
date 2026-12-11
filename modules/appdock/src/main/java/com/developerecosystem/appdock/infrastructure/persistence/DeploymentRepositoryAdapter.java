@@ -1,5 +1,7 @@
 package com.developerecosystem.appdock.infrastructure.persistence;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+
 import com.developerecosystem.appdock.domain.deployment.Deployment;
 import com.developerecosystem.appdock.domain.deployment.DeploymentRepository;
 import java.util.List;
@@ -7,6 +9,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@ConditionalOnProperty(prefix = "ecosystem.modules.appdock", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class DeploymentRepositoryAdapter implements DeploymentRepository {
 
     private final DeploymentJpaRepository deploymentJpaRepository;

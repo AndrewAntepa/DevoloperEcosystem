@@ -51,6 +51,23 @@ Authorization: Bearer <jwt>
 
 Response: `200 OK` with the same profile shape as registration.
 
+## Module registry
+
+`GET /api/v1/core/modules` requires a JWT and returns the enabled state of the
+business modules:
+
+```json
+[
+  {"name": "devvault", "enabled": true},
+  {"name": "devpulse", "enabled": true},
+  {"name": "appdock", "enabled": true},
+  {"name": "safebox", "enabled": true}
+]
+```
+
+The values come from `ecosystem.modules.<name>.enabled` in `application.yml`
+(or environment variables such as `ECOSYSTEM_MODULES_DEVPULSE_ENABLED=false`).
+
 ## Database
 
 - Schema: `core`
