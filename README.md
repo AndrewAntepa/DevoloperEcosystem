@@ -107,6 +107,7 @@ java -jar app/target/app-0.1.0-SNAPSHOT.jar --ecosystem.modules.devpulse.enabled
 - Flyway
 - H2 (только тесты)
 - springdoc-openapi / Swagger UI
+- Vite + React + TypeScript
 - JUnit 5, Mockito, ArchUnit
 - Docker Compose
 
@@ -116,6 +117,7 @@ java -jar app/target/app-0.1.0-SNAPSHOT.jar --ecosystem.modules.devpulse.enabled
 
 - JDK 21
 - Maven 3.9+
+- Node.js 22.12+ (рекомендуется 24) и npm
 - Docker с Docker Compose
 
 ### 1. Инфраструктура
@@ -150,6 +152,30 @@ java -jar app/target/app-0.1.0-SNAPSHOT.jar
 ```
 
 Приложение будет доступно на `http://localhost:8080`.
+
+### 4. Frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Frontend откроется на `http://localhost:5173`. Vite проксирует `/api` на
+`http://localhost:8080`, поэтому backend должен быть запущен. Для прямых
+запросов с фронтенда в CORS разрешён origin `http://localhost:5173`.
+
+Доступны вход, регистрация, список модулей в боковой панели и полноценный
+DevVault (проекты, редактирование, overview с мониторингом).
+
+Сборка фронтенда:
+
+```bash
+cd frontend
+npm run build
+```
+
+`npm run build` выполняет `tsc --noEmit` и production-сборку Vite.
 
 Основные переменные окружения:
 

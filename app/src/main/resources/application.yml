@@ -45,6 +45,9 @@ core:
     expiration: ${JWT_EXPIRATION:1h}
 
 ecosystem:
+  cors:
+    allowed-origins:
+      - http://localhost:5173
   redis:
     enabled: true
   devpulse:

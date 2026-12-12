@@ -22,3 +22,8 @@ application-local.yml
 logs/
 *.class
 *.pid
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/

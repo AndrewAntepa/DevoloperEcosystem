@@ -1,0 +1,354 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { api } from "../api/client";
+import type { Project, ProjectOverview } from "../api/types";
+
+const EMPTY_FORM = { name: "", description: "", repoUrl: "" };
+
+type ProjectForm = typeof EMPTY_FORM;
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "Не удалось выполнить запрос";
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat("ru-RU", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+export default function DevVaultPage() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [form, setForm] = useState<ProjectForm>(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [overview, setOverview] = useState<ProjectOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadProjects = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await api.get<Project[]>("/api/v1/devvault/projects");
+      setProjects(result);
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProjects();
+  }, [loadProjects]);
+
+  function updateField(field: keyof ProjectForm, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function startCreate() {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setError(null);
+  }
+
+  function startEdit(project: Project) {
+    setEditingId(project.id);
+    setForm({
+      name: project.name,
+      description: project.description ?? "",
+      repoUrl: project.repoUrl ?? "",
+    });
+    setError(null);
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = form.name.trim();
+    if (!name) {
+      setError("Название проекта обязательно");
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+
+    try {
+      const payload = {
+        name,
+        description: form.description,
+        repoUrl: form.repoUrl,
+      };
+
+      if (editingId) {
+        await api.patch<Project>(`/api/v1/devvault/projects/${editingId}`, payload);
+      } else {
+        await api.post<Project>("/api/v1/devvault/projects", payload);
+      }
+
+      setEditingId(null);
+      setForm(EMPTY_FORM);
+      setOverview(null);
+      await loadProjects();
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeProject(project: Project) {
+    if (!window.confirm(`Удалить проект «${project.name}»?`)) {
+      return;
+    }
+
+    setBusyId(project.id);
+    setError(null);
+
+    try {
+      await api.delete(`/api/v1/devvault/projects/${project.id}`);
+      if (overview?.project.id === project.id) {
+        setOverview(null);
+      }
+      await loadProjects();
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function showOverview(project: Project) {
+    setOverviewLoading(project.id);
+    setError(null);
+
+    try {
+      const result = await api.get<ProjectOverview>(
+        `/api/v1/devvault/projects/${project.id}/overview`,
+      );
+      setOverview(result);
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setOverviewLoading(null);
+    }
+  }
+
+  const editing = editingId !== null;
+
+  return (
+    <section className="page">
+      <header className="page-header">
+        <div>
+          <span className="eyebrow">DevVault</span>
+          <h1>Проекты</h1>
+          <p className="muted">Хранилище проектов, заметок и связанных сервисов.</p>
+        </div>
+        <button type="button" className="button ghost" onClick={startCreate}>
+          Новый проект
+        </button>
+      </header>
+
+      {error ? <div className="alert">{error}</div> : null}
+
+      <div className="devvault-layout">
+        <div className="devvault-main">
+          <form className="card project-form" onSubmit={onSubmit}>
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">{editing ? "Изменение" : "Создание"}</span>
+                <h2>{editing ? "Редактировать проект" : "Новый проект"}</h2>
+              </div>
+              {editing ? (
+                <button type="button" className="button ghost small" onClick={startCreate}>
+                  Отмена
+                </button>
+              ) : null}
+            </div>
+
+            <div className="form-grid">
+              <label className="field">
+                <span>Название</span>
+                <input
+                  value={form.name}
+                  onChange={(event) => updateField("name", event.target.value)}
+                  placeholder="Developer Ecosystem"
+                  required
+                />
+              </label>
+
+              <label className="field">
+                <span>Репозиторий</span>
+                <input
+                  value={form.repoUrl}
+                  onChange={(event) => updateField("repoUrl", event.target.value)}
+                  placeholder="https://github.com/..."
+                />
+              </label>
+
+              <label className="field full">
+                <span>Описание</span>
+                <textarea
+                  value={form.description}
+                  onChange={(event) => updateField("description", event.target.value)}
+                  placeholder="Коротко о проекте"
+                  rows={3}
+                />
+              </label>
+            </div>
+
+            <div className="form-actions">
+              <button type="submit" className="button primary" disabled={saving}>
+                {saving ? "Сохраняем..." : editing ? "Сохранить" : "Создать"}
+              </button>
+            </div>
+          </form>
+
+          <div className="project-section">
+            <div className="section-heading">
+              <h2>Мои проекты</h2>
+              <span className="counter">{projects.length}</span>
+            </div>
+
+            {loading ? (
+              <div className="empty-state">Загружаем проекты...</div>
+            ) : projects.length === 0 ? (
+              <div className="empty-state">
+                Пока нет проектов. Создайте первый — он появится здесь.
+              </div>
+            ) : (
+              <div className="project-grid">
+                {projects.map((project) => (
+                  <article className="project-card" key={project.id}>
+                    <div className="project-card-head">
+                      <h3>{project.name}</h3>
+                      <span className="project-date">{formatDate(project.updatedAt)}</span>
+                    </div>
+
+                    <p className="project-description">
+                      {project.description || "Без описания"}
+                    </p>
+
+                    {project.repoUrl ? (
+                      <a
+                        className="repo-link"
+                        href={project.repoUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {project.repoUrl.replace(/^https?:\/\//, "")}
+                      </a>
+                    ) : (
+                      <span className="muted small">Репозиторий не указан</span>
+                    )}
+
+                    <div className="card-actions">
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={() => void showOverview(project)}
+                        disabled={overviewLoading === project.id}
+                      >
+                        {overviewLoading === project.id ? "Загрузка..." : "Overview"}
+                      </button>
+                      <button
+                        type="button"
+                        className="button ghost small"
+                        onClick={() => startEdit(project)}
+                      >
+                        Изменить
+                      </button>
+                      <button
+                        type="button"
+                        className="button danger small"
+                        onClick={() => void removeProject(project)}
+                        disabled={busyId === project.id}
+                      >
+                        {busyId === project.id ? "Удаляем..." : "Удалить"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <aside className="overview-panel">
+          {overview ? (
+            <div className="overview-card">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Overview</span>
+                  <h2>{overview.project.name}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Закрыть overview"
+                  onClick={() => setOverview(null)}
+                >
+                  ×
+                </button>
+              </div>
+
+              <p className="muted">
+                {overview.project.description || "Описание проекта пока не заполнено."}
+              </p>
+
+              {overview.project.repoUrl ? (
+                <a
+                  className="repo-link"
+                  href={overview.project.repoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {overview.project.repoUrl}
+                </a>
+              ) : null}
+
+              {overview.monitoring ? (
+                <div className="metrics">
+                  <div className="metric">
+                    <strong>{overview.monitoring.serviceCount}</strong>
+                    <span>сервисов</span>
+                  </div>
+                  <div className="metric">
+                    <strong>{overview.monitoring.errorCount}</strong>
+                    <span>ошибок</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="notice">
+                  Мониторинг недоступен: DevPulse отключён или для проекта ещё нет сервисов.
+                </div>
+              )}
+
+              <dl className="meta-list">
+                <div>
+                  <dt>Создан</dt>
+                  <dd>{formatDate(overview.project.createdAt)}</dd>
+                </div>
+                <div>
+                  <dt>Обновлён</dt>
+                  <dd>{formatDate(overview.project.updatedAt)}</dd>
+                </div>
+              </dl>
+            </div>
+          ) : (
+            <div className="overview-placeholder">
+              <span className="placeholder-icon">◎</span>
+              <h2>Overview</h2>
+              <p className="muted">
+                Выберите проект и нажмите Overview, чтобы увидеть карточку и сводку
+                мониторинга.
+              </p>
+            </div>
+          )}
+        </aside>
+      </div>
+    </section>
+  );
+}
