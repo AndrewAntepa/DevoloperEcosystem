@@ -5,5 +5,6 @@ public enum ErrorLevel {
     INFO,
     WARN,
     ERROR,
+    CRITICAL,
     FATAL
 }

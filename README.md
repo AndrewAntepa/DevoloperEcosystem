@@ -32,6 +32,7 @@
 | `devpulse` | Сервисы, ошибки и мониторинг | `devpulse` |
 | `appdock` | Серверы и деплои | `appdock` |
 | `safebox` | Бэкапы и релизы | `safebox` |
+| `devpulse-sdk` | Лёгкий Java SDK для DevPulse ingest | — |
 | `shared` | Общие интеграционные события | — |
 | `app` | Spring Boot entry point, OpenAPI и тесты | — |
 
@@ -96,6 +97,22 @@ java -jar app/target/app-0.1.0-SNAPSHOT.jar --ecosystem.modules.devpulse.enabled
 
 Тестовый профиль использует `spring.cache.type=simple`, отключает Redis
 автоконфигурацию и работает без Docker.
+
+## DevPulse SDK
+
+Для внешних Java-сервисов есть модуль `devpulse-sdk` на чистом Java 21 и
+`java.net.http.HttpClient` (без Spring/JPA):
+
+```java
+DevPulseClient client = DevPulseClient.builder()
+        .baseUrl("http://localhost:8080")
+        .apiKey(apiKey)
+        .build();
+
+client.reportError(ErrorLevel.ERROR, "Database unavailable", stackTrace);
+```
+
+Подробнее: `docs/devpulse-sdk.md`.
 
 ## Стек
 
@@ -213,4 +230,5 @@ npm run build
 - `docs/devpulse.md`
 - `docs/appdock.md`
 - `docs/safebox.md`
+- `docs/devpulse-sdk.md`
 - `docs/shared.md`
