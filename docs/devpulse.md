@@ -56,9 +56,10 @@ plain API key in the `X-API-Key` header.
 }
 ```
 
-`level` is one of `DEBUG`, `INFO`, `WARN`, `ERROR`, `FATAL`. `occurredAt` is
-optional and defaults to the current time. Response: `201 Created` with the
-stored error event. Invalid or missing API keys return `401 Unauthorized`.
+`level` is one of `DEBUG`, `INFO`, `WARN`, `ERROR`, `CRITICAL`, `FATAL`.
+`occurredAt` is optional and defaults to the current time. Response:
+`201 Created` with the stored error event. Invalid or missing API keys return
+`401 Unauthorized`.
 
 ## Public module contract
 

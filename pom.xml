@@ -26,6 +26,7 @@
         <module>modules/devvault</module>
         <module>modules/appdock</module>
         <module>modules/safebox</module>
+        <module>modules/devpulse-sdk</module>
         <module>app</module>
     </modules>
 
