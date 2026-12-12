@@ -1,0 +1,391 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ApiError, api } from "../api/client";
+import type { CreatedService, ErrorEvent, ErrorLevel, MonitoredService } from "../api/types";
+import ProjectSelect from "../components/ProjectSelect";
+import { useProjects } from "../hooks/useProjects";
+import { errorText, formatDate } from "../utils/format";
+
+const LEVELS: ErrorLevel[] = ["DEBUG", "INFO", "WARN", "ERROR", "FATAL"];
+
+export default function DevPulsePage() {
+  const { projects, error: projectsError } = useProjects();
+  const [projectFilter, setProjectFilter] = useState("");
+  const [services, setServices] = useState<MonitoredService[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [selectedService, setSelectedService] = useState<MonitoredService | null>(null);
+  const [errors, setErrors] = useState<ErrorEvent[]>([]);
+  const [errorsLoading, setErrorsLoading] = useState(false);
+  const [serviceName, setServiceName] = useState("");
+  const [serviceProjectId, setServiceProjectId] = useState("");
+  const [createdService, setCreatedService] = useState<CreatedService | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [testApiKey, setTestApiKey] = useState("");
+  const [testLevel, setTestLevel] = useState<ErrorLevel>("ERROR");
+  const [testMessage, setTestMessage] = useState("Test error from DevPulse UI");
+  const [testStackTrace, setTestStackTrace] = useState("");
+  const [testResult, setTestResult] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadServices = useCallback(async () => {
+    setServicesLoading(true);
+    setError(null);
+
+    try {
+      const query = projectFilter
+        ? `?projectId=${encodeURIComponent(projectFilter)}`
+        : "";
+      setServices(await api.get<MonitoredService[]>(`/api/v1/devpulse/services${query}`));
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setServicesLoading(false);
+    }
+  }, [projectFilter]);
+
+  const loadErrors = useCallback(async (service: MonitoredService) => {
+    setErrorsLoading(true);
+    setError(null);
+
+    try {
+      setErrors(
+        await api.get<ErrorEvent[]>(`/api/v1/devpulse/services/${service.id}/errors`),
+      );
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setErrorsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadServices();
+  }, [loadServices]);
+
+  async function createService(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = serviceName.trim();
+    if (!name) {
+      setError("Название сервиса обязательно");
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    setTestResult(null);
+
+    try {
+      const created = await api.post<CreatedService>("/api/v1/devpulse/services", {
+        name,
+        projectId: serviceProjectId || undefined,
+      });
+      setCreatedService(created);
+      setTestApiKey(created.apiKey);
+      setServiceName("");
+      setServiceProjectId(projectFilter);
+      setSelectedService(null);
+      setErrors([]);
+      await loadServices();
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function copyApiKey() {
+    if (!createdService) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(createdService.apiKey);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError("Не удалось скопировать ключ. Скопируйте его вручную.");
+    }
+  }
+
+  function selectService(service: MonitoredService) {
+    setSelectedService(service);
+    void loadErrors(service);
+  }
+
+  async function sendTestError(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!testApiKey.trim()) {
+      setError("Введите API key сервиса");
+      return;
+    }
+
+    setSending(true);
+    setError(null);
+    setTestResult(null);
+
+    try {
+      const created = await api.post<ErrorEvent>(
+        "/api/v1/devpulse/ingest/errors",
+        {
+          level: testLevel,
+          message: testMessage,
+          stackTrace: testStackTrace || undefined,
+          occurredAt: new Date().toISOString(),
+        },
+        { "X-API-Key": testApiKey.trim() },
+      );
+
+      setTestResult(`Ошибка принята: ${created.id}`);
+      if (selectedService?.id === created.serviceId) {
+        await loadErrors(selectedService);
+      }
+    } catch (requestError) {
+      if (requestError instanceof ApiError && requestError.status === 429) {
+        setError("429 Too Many Requests: лимит ingest исчерпан. Подождите минуту.");
+      } else {
+        setError(errorText(requestError));
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function projectName(projectId: string | null): string {
+    if (!projectId) {
+      return "Без проекта";
+    }
+    return projects.find((project) => project.id === projectId)?.name ?? "Проект";
+  }
+
+  return (
+    <section className="page">
+      <header className="page-header">
+        <div>
+          <span className="eyebrow">DevPulse</span>
+          <h1>Мониторинг</h1>
+          <p className="muted">Сервисы, API-ключи и последние ошибки в одном экране.</p>
+        </div>
+      </header>
+
+      {projectsError ? <div className="alert">{projectsError}</div> : null}
+      {error ? <div className="alert">{error}</div> : null}
+
+      <div className="module-layout">
+        <div className="stack">
+          <form className="card" onSubmit={createService}>
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">Новый сервис</span>
+                <h2>Подключить сервис</h2>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <label className="field">
+                <span>Название</span>
+                <input
+                  value={serviceName}
+                  onChange={(event) => setServiceName(event.target.value)}
+                  placeholder="Production API"
+                  required
+                />
+              </label>
+
+              <ProjectSelect
+                projects={projects}
+                value={serviceProjectId}
+                onChange={setServiceProjectId}
+                label="Проект (опционально)"
+                emptyLabel="Без проекта"
+              />
+            </div>
+
+            <div className="form-actions">
+              <button type="submit" className="button primary" disabled={saving}>
+                {saving ? "Создаём..." : "Создать сервис"}
+              </button>
+            </div>
+          </form>
+
+          <div className="card">
+            <div className="section-heading with-toolbar">
+              <div className="section-heading">
+                <h2>Сервисы</h2>
+                <span className="counter">{services.length}</span>
+              </div>
+              <div className="filter-bar">
+                <ProjectSelect
+                  projects={projects}
+                  value={projectFilter}
+                  onChange={(value) => {
+                    setProjectFilter(value);
+                    setSelectedService(null);
+                    setErrors([]);
+                  }}
+                />
+              </div>
+            </div>
+
+            {servicesLoading ? (
+              <div className="empty-state">Загружаем сервисы...</div>
+            ) : services.length === 0 ? (
+              <div className="empty-state">Сервисов пока нет. Создайте первый выше.</div>
+            ) : (
+              <div className="entity-list">
+                {services.map((service) => (
+                  <article
+                    key={service.id}
+                    className={`entity-row${selectedService?.id === service.id ? " selected" : ""}`}
+                  >
+                    <div className="entity-main">
+                      <div className="entity-title">
+                        <strong>{service.name}</strong>
+                        <span className="chip">{projectName(service.projectId)}</span>
+                      </div>
+                      <span className="muted small">{formatDate(service.createdAt)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="button ghost small"
+                      onClick={() => selectService(service)}
+                    >
+                      Ошибки
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <aside className="stack">
+          {createdService ? (
+            <div className="card key-card">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">API key</span>
+                  <h2>Ключ создан</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Скрыть ключ"
+                  onClick={() => setCreatedService(null)}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="notice">
+                Ключ показывается один раз. Сохраните его — после обновления страницы
+                восстановить нельзя.
+              </p>
+              <code className="api-key">{createdService.apiKey}</code>
+              <button type="button" className="button ghost small" onClick={copyApiKey}>
+                {copied ? "Скопировано" : "Копировать"}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="card">
+            <div className="section-heading">
+              <h2>Ошибки</h2>
+              {selectedService ? <span className="chip">{selectedService.name}</span> : null}
+            </div>
+
+            {!selectedService ? (
+              <div className="empty-state compact">
+                Выберите сервис в списке, чтобы увидеть последние ошибки.
+              </div>
+            ) : errorsLoading ? (
+              <div className="empty-state compact">Загружаем ошибки...</div>
+            ) : errors.length === 0 ? (
+              <div className="empty-state compact">У этого сервиса пока нет ошибок.</div>
+            ) : (
+              <div className="error-list">
+                {errors.map((event) => (
+                  <article className="error-item" key={event.id}>
+                    <div className="error-head">
+                      <span className={`level level-${event.level.toLowerCase()}`}>
+                        {event.level}
+                      </span>
+                      <time>{formatDate(event.occurredAt)}</time>
+                    </div>
+                    <p>{event.message}</p>
+                    {event.stackTrace ? (
+                      <details className="stack-trace">
+                        <summary>Stack trace</summary>
+                        <pre>{event.stackTrace}</pre>
+                      </details>
+                    ) : null}
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <form className="card" onSubmit={sendTestError}>
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">Ingest</span>
+                <h2>Тестовая ошибка</h2>
+              </div>
+            </div>
+
+            {testResult ? <div className="notice">{testResult}</div> : null}
+
+            <div className="form">
+              <label className="field">
+                <span>X-API-Key</span>
+                <input
+                  value={testApiKey}
+                  onChange={(event) => setTestApiKey(event.target.value)}
+                  placeholder="Вставьте API key сервиса"
+                  autoComplete="off"
+                  required
+                />
+              </label>
+
+              <label className="field">
+                <span>Уровень</span>
+                <select
+                  value={testLevel}
+                  onChange={(event) => setTestLevel(event.target.value as ErrorLevel)}
+                >
+                  {LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>Сообщение</span>
+                <input
+                  value={testMessage}
+                  onChange={(event) => setTestMessage(event.target.value)}
+                  required
+                />
+              </label>
+
+              <label className="field">
+                <span>Stack trace (опционально)</span>
+                <textarea
+                  value={testStackTrace}
+                  onChange={(event) => setTestStackTrace(event.target.value)}
+                  rows={3}
+                  placeholder="java.lang.IllegalStateException: boom"
+                />
+              </label>
+
+              <button type="submit" className="button primary" disabled={sending}>
+                {sending ? "Отправляем..." : "Отправить ошибку"}
+              </button>
+            </div>
+          </form>
+        </aside>
+      </div>
+    </section>
+  );
+}

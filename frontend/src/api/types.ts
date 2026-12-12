@@ -36,6 +36,77 @@ export interface ProjectOverview {
   monitoring?: MonitoringSummary;
 }
 
+export interface MonitoredService {
+  id: string;
+  ownerId: string;
+  projectId: string | null;
+  name: string;
+  createdAt: string;
+}
+
+export interface CreatedService extends MonitoredService {
+  apiKey: string;
+}
+
+export type ErrorLevel = "DEBUG" | "INFO" | "WARN" | "ERROR" | "FATAL";
+
+export interface ErrorEvent {
+  id: string;
+  serviceId: string;
+  level: ErrorLevel;
+  message: string;
+  stackTrace: string | null;
+  occurredAt: string;
+}
+
+export type Environment = "DEV" | "STAGING" | "PROD";
+
+export interface Server {
+  id: string;
+  ownerId: string;
+  name: string;
+  host: string;
+  environment: Environment;
+  createdAt: string;
+}
+
+export type DeploymentStatus =
+  | "PENDING"
+  | "IN_PROGRESS"
+  | "SUCCESS"
+  | "FAILED"
+  | "ROLLED_BACK";
+
+export interface Deployment {
+  id: string;
+  ownerId: string;
+  serverId: string;
+  projectId: string | null;
+  version: string;
+  status: DeploymentStatus;
+  deployedAt: string;
+}
+
+export interface Backup {
+  id: string;
+  ownerId: string;
+  projectId: string | null;
+  label: string;
+  storagePath: string;
+  checksumSha256: string;
+  createdAt: string;
+}
+
+export interface Release {
+  id: string;
+  ownerId: string;
+  projectId: string | null;
+  deploymentId: string | null;
+  version: string;
+  backupId: string | null;
+  releasedAt: string;
+}
+
 export interface ProblemDetails {
   type?: string;
   title?: string;

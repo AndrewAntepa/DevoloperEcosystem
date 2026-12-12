@@ -1,21 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import type { Project, ProjectOverview } from "../api/types";
+import { errorText, formatDate } from "../utils/format";
 
 const EMPTY_FORM = { name: "", description: "", repoUrl: "" };
 
 type ProjectForm = typeof EMPTY_FORM;
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : "Не удалось выполнить запрос";
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("ru-RU", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
 
 export default function DevVaultPage() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -61,6 +51,7 @@ export default function DevVaultPage() {
       description: project.description ?? "",
       repoUrl: project.repoUrl ?? "",
     });
+    setOverview(null);
     setError(null);
   }
 
