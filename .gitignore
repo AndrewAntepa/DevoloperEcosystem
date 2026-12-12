@@ -18,6 +18,7 @@ Thumbs.db
 .env
 .env.*
 application-local.yml
+!app/src/main/resources/application-local.yml
 *.log
 logs/
 *.class
