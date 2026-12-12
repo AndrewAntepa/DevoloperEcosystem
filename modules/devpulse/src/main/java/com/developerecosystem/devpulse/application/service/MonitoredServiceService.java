@@ -9,6 +9,7 @@ import com.developerecosystem.devpulse.domain.service.MonitoredService;
 import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,11 @@ public class MonitoredServiceService {
         this.apiKeyManager = apiKeyManager;
     }
 
+    @CacheEvict(
+            cacheNames = "monitoringSummary",
+            key = "#projectId",
+            condition = "#projectId != null"
+    )
     public CreatedService createService(UUID ownerId, UUID projectId, String name) {
         String apiKey = apiKeyManager.generate();
         MonitoredService service = MonitoredService.create(

@@ -72,6 +72,34 @@ record MonitoringSummary(UUID projectId, long serviceCount, long errorCount) {
 }
 ```
 
+## Caching
+
+`MonitoringSummaryService.getSummary` is cached under `monitoringSummary` with
+`projectId` as the key. The Redis cache TTL is 60 seconds. The cache is evicted
+when a service is created and when a new error is ingested, if the service has a
+`projectId`.
+
+Tests use `spring.cache.type=simple`, so no Redis is required.
+
+## Rate limiting
+
+`POST /api/v1/devpulse/ingest/errors` is limited per service:
+
+```yaml
+ecosystem:
+  devpulse:
+    ingest-rate-limit-per-minute: 60
+```
+
+The `IngestRateLimiter` port has two implementations:
+
+- `RedisIngestRateLimiter` — counter in Redis, active when
+  `ecosystem.redis.enabled=true`;
+- `InMemoryIngestRateLimiter` — `ConcurrentHashMap` with one-minute windows,
+  active when `ecosystem.redis.enabled=false`.
+
+Requests above the limit return `429 Too Many Requests` as `ProblemDetail`.
+
 ## Database
 
 - Schema: `devpulse`

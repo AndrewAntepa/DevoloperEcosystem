@@ -23,6 +23,18 @@ spring:
     create-schemas: true
     locations: classpath:db/migration/core
 
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+
+  cache:
+    type: redis
+    redis:
+      time-to-live: 60s
+      cache-null-values: false
+
 server:
   port: ${SERVER_PORT:8080}
 
@@ -33,6 +45,10 @@ core:
     expiration: ${JWT_EXPIRATION:1h}
 
 ecosystem:
+  redis:
+    enabled: true
+  devpulse:
+    ingest-rate-limit-per-minute: 60
   modules:
     devvault:
       enabled: true
