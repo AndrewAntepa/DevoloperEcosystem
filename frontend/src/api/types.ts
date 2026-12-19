@@ -4,10 +4,12 @@ export interface AuthResponse {
   expiresInSeconds: number;
 }
 
+export type UserRole = "USER" | "ADMIN";
+
 export interface UserProfile {
   id: string;
   email: string;
-  role: string;
+  role: UserRole;
   createdAt: string;
 }
 
@@ -48,7 +50,7 @@ export interface CreatedService extends MonitoredService {
   apiKey: string;
 }
 
-export type ErrorLevel = "DEBUG" | "INFO" | "WARN" | "ERROR" | "FATAL";
+export type ErrorLevel = "DEBUG" | "INFO" | "WARN" | "ERROR" | "CRITICAL" | "FATAL";
 
 export interface ErrorEvent {
   id: string;
@@ -112,4 +114,5 @@ export interface ProblemDetails {
   title?: string;
   status?: number;
   detail?: string;
+  errors?: Record<string, string>;
 }

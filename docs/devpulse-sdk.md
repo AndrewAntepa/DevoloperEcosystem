@@ -23,24 +23,35 @@ import com.developerecosystem.devpulse.sdk.ErrorLevel;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
-DevPulseClient client = DevPulseClient.builder()
+try (DevPulseClient client = DevPulseClient.builder()
         .baseUrl("http://localhost:8080")
         .apiKey(apiKey)
         .timeout(Duration.ofSeconds(5))
-        .build();
+        .failSilently(true) // optional safe mode
+        .build()) {
 
-client.reportError(ErrorLevel.ERROR, "Database unavailable", stackTrace);
-client.reportError(ErrorLevel.CRITICAL, throwable);
+    client.reportError(ErrorLevel.ERROR, "Database unavailable", stackTrace);
+    client.reportError(ErrorLevel.CRITICAL, throwable);
 
-CompletableFuture<Void> future = client.reportErrorAsync(
-        ErrorLevel.WARN,
-        "Slow request",
-        stackTrace
-);
+    CompletableFuture<Void> future = client.reportErrorAsync(
+            ErrorLevel.WARN,
+            "Slow request",
+            stackTrace
+    );
+
+    boolean delivered = client.reportErrorSafely(
+            ErrorLevel.ERROR,
+            "Best-effort error",
+            stackTrace
+    );
+}
 ```
 
 Метод `reportError(ErrorLevel, Throwable)` сам извлекает `message` и stack trace
-из исключения.
+из исключения. `DevPulseClient` реализует `AutoCloseable`: `close()` идемпотентно
+останавливает executor и запрещает дальнейшие отправки. Переданный в Builder
+`ExecutorService` считается управляемым клиентом и закрывается вместе с ним;
+если executor не передан, SDK создаёт собственный daemon-executor.
 
 ## Поведение
 
@@ -48,9 +59,15 @@ CompletableFuture<Void> future = client.reportErrorAsync(
 - заголовки: `X-API-Key` и `Content-Type: application/json`
 - `2xx` — успешная отправка;
 - `429` — `DevPulseRateLimitException`;
-- остальные ошибки и сетевые сбои — `DevPulseException`.
+- остальные ошибки и сетевые сбои — `DevPulseException` (таймаут задаётся
+  `timeout(...)` и действует и на connect, и на запрос);
+- `reportErrorAsync(...)` не блокирует вызывающий поток;
+- `reportErrorSafely(...)` никогда не бросает исключение и возвращает `true`
+  только при успешной доставке;
+- `failSilently(true)` подавляет ошибки доставки в `reportError` и
+  `reportErrorAsync`.
 
-`ErrorLevel`: `INFO`, `WARN`, `ERROR`, `CRITICAL`.
+`ErrorLevel`: `DEBUG`, `INFO`, `WARN`, `ERROR`, `CRITICAL`, `FATAL`.
 
 Опциональный `Executor` можно передать в Builder:
 

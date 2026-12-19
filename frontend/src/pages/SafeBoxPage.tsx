@@ -6,6 +6,7 @@ import { useProjects } from "../hooks/useProjects";
 import { errorText, formatDate } from "../utils/format";
 
 const CHECKSUM_PATTERN = "[a-fA-F0-9]{64}";
+const CHECKSUM_REGEX = /^[a-fA-F0-9]{64}$/;
 
 export default function SafeBoxPage() {
   const { projects, error: projectsError } = useProjects();
@@ -63,6 +64,18 @@ export default function SafeBoxPage() {
       setError("Заполните label, storage path и checksum");
       return;
     }
+    if (label.trim().length > 255) {
+      setError("Label не должен превышать 255 символов");
+      return;
+    }
+    if (storagePath.trim().length > 1024) {
+      setError("Storage path не должен превышать 1024 символа");
+      return;
+    }
+    if (!CHECKSUM_REGEX.test(checksum.trim())) {
+      setError("Checksum должен быть 64-символьной SHA-256 hex-строкой");
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -70,9 +83,9 @@ export default function SafeBoxPage() {
     try {
       await api.post<Backup>("/api/v1/safebox/backups", {
         projectId: backupProjectId || undefined,
-        label,
-        storagePath,
-        checksumSha256: checksum,
+        label: label.trim(),
+        storagePath: storagePath.trim(),
+        checksumSha256: checksum.trim(),
       });
       setLabel("");
       setStoragePath("");
@@ -145,6 +158,7 @@ export default function SafeBoxPage() {
                   value={label}
                   onChange={(event) => setLabel(event.target.value)}
                   placeholder="Nightly backup"
+                  maxLength={255}
                   required
                 />
               </label>
@@ -163,6 +177,7 @@ export default function SafeBoxPage() {
                   value={storagePath}
                   onChange={(event) => setStoragePath(event.target.value)}
                   placeholder="/backups/nightly.tar.gz"
+                  maxLength={1024}
                   required
                 />
               </label>
@@ -175,6 +190,7 @@ export default function SafeBoxPage() {
                   pattern={CHECKSUM_PATTERN}
                   title="64 символа SHA-256 в hex"
                   placeholder="64 hex символа"
+                  maxLength={64}
                   required
                 />
               </label>

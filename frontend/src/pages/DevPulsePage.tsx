@@ -5,7 +5,7 @@ import ProjectSelect from "../components/ProjectSelect";
 import { useProjects } from "../hooks/useProjects";
 import { errorText, formatDate } from "../utils/format";
 
-const LEVELS: ErrorLevel[] = ["DEBUG", "INFO", "WARN", "ERROR", "FATAL"];
+const LEVELS: ErrorLevel[] = ["DEBUG", "INFO", "WARN", "ERROR", "CRITICAL", "FATAL"];
 
 export default function DevPulsePage() {
   const { projects, error: projectsError } = useProjects();
@@ -24,6 +24,8 @@ export default function DevPulsePage() {
   const [testMessage, setTestMessage] = useState("Test error from DevPulse UI");
   const [testStackTrace, setTestStackTrace] = useState("");
   const [testResult, setTestResult] = useState<string | null>(null);
+  const [keyNotice, setKeyNotice] = useState<string | null>(null);
+  const [keyActionLoading, setKeyActionLoading] = useState<"rotate" | "revoke" | null>(null);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,10 +115,73 @@ export default function DevPulsePage() {
     void loadErrors(service);
   }
 
+  async function rotateServiceKey() {
+    if (!selectedService) {
+      return;
+    }
+
+    setKeyActionLoading("rotate");
+    setError(null);
+    setKeyNotice(null);
+
+    try {
+      const rotated = await api.post<CreatedService>(
+        `/api/v1/devpulse/services/${selectedService.id}/rotate-key`,
+      );
+      setCreatedService(rotated);
+      setTestApiKey(rotated.apiKey);
+      setSelectedService({
+        id: rotated.id,
+        ownerId: rotated.ownerId,
+        projectId: rotated.projectId,
+        name: rotated.name,
+        createdAt: rotated.createdAt,
+      });
+      setKeyNotice("Ключ ротирован. Старый ключ больше не действует.");
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setKeyActionLoading(null);
+    }
+  }
+
+  async function revokeServiceKey() {
+    if (!selectedService) {
+      return;
+    }
+
+    setKeyActionLoading("revoke");
+    setError(null);
+    setKeyNotice(null);
+
+    try {
+      await api.post<void>(`/api/v1/devpulse/services/${selectedService.id}/revoke-key`);
+      setCreatedService(null);
+      setTestApiKey("");
+      setKeyNotice("Ключ отозван. Запросы с ним больше не принимаются.");
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setKeyActionLoading(null);
+    }
+  }
+
   async function sendTestError(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!testApiKey.trim()) {
       setError("Введите API key сервиса");
+      return;
+    }
+    if (!testMessage.trim()) {
+      setError("Сообщение обязательно");
+      return;
+    }
+    if (testMessage.length > 1000) {
+      setError("Сообщение не должно превышать 1000 символов");
+      return;
+    }
+    if (testStackTrace.length > 10000) {
+      setError("Stack trace не должен превышать 10000 символов");
       return;
     }
 
@@ -129,8 +194,8 @@ export default function DevPulsePage() {
         "/api/v1/devpulse/ingest/errors",
         {
           level: testLevel,
-          message: testMessage,
-          stackTrace: testStackTrace || undefined,
+          message: testMessage.trim(),
+          stackTrace: testStackTrace.trim() || undefined,
           occurredAt: new Date().toISOString(),
         },
         { "X-API-Key": testApiKey.trim() },
@@ -188,6 +253,7 @@ export default function DevPulsePage() {
                   value={serviceName}
                   onChange={(event) => setServiceName(event.target.value)}
                   placeholder="Production API"
+                  maxLength={255}
                   required
                 />
               </label>
@@ -293,6 +359,29 @@ export default function DevPulsePage() {
               {selectedService ? <span className="chip">{selectedService.name}</span> : null}
             </div>
 
+            {selectedService ? (
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button ghost small"
+                  onClick={() => void rotateServiceKey()}
+                  disabled={keyActionLoading !== null}
+                >
+                  {keyActionLoading === "rotate" ? "Ротируем..." : "Ротировать ключ"}
+                </button>
+                <button
+                  type="button"
+                  className="button danger small"
+                  onClick={() => void revokeServiceKey()}
+                  disabled={keyActionLoading !== null}
+                >
+                  {keyActionLoading === "revoke" ? "Отзываем..." : "Отозвать ключ"}
+                </button>
+              </div>
+            ) : null}
+
+            {keyNotice ? <div className="notice">{keyNotice}</div> : null}
+
             {!selectedService ? (
               <div className="empty-state compact">
                 Выберите сервис в списке, чтобы увидеть последние ошибки.
@@ -365,6 +454,7 @@ export default function DevPulsePage() {
                 <input
                   value={testMessage}
                   onChange={(event) => setTestMessage(event.target.value)}
+                  maxLength={1000}
                   required
                 />
               </label>
@@ -375,6 +465,7 @@ export default function DevPulsePage() {
                   value={testStackTrace}
                   onChange={(event) => setTestStackTrace(event.target.value)}
                   rows={3}
+                  maxLength={10000}
                   placeholder="java.lang.IllegalStateException: boom"
                 />
               </label>
