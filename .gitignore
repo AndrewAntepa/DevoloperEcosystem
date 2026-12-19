@@ -17,6 +17,7 @@ Thumbs.db
 # Local environment
 .env
 .env.*
+!.env.example
 application-local.yml
 !app/src/main/resources/application-local.yml
 *.log
