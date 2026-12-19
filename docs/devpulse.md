@@ -13,7 +13,9 @@ always scoped to the current user's `owner_id`.
 | `GET` | `/` | Lists the current user's services; optional `?projectId=` filter |
 | `POST` | `/{id}/rotate-key` | Replaces the service API key and returns the new key once |
 | `POST` | `/{id}/revoke-key` | Revokes the service API key immediately (`204 No Content`) |
-| `GET` | `/{id}/errors` | Returns errors of an owned service (`?page=0&size=20`, max size 100) |
+| `GET` | `/{id}/errors` | Returns errors of an owned service; filters `?level=`, `?from=`, `?to=` (ISO-8601) and pagination `?page=0&size=20` (max 100) |
+| `GET` | `/{id}/error-groups` | Groups errors by fingerprint (optional `?from=` / `?to=` window) |
+| `GET` | `/{id}/stats` | Returns `countsByLevel`, `totalErrors`, `uniqueGroups` (optional `?from=` / `?to=`) |
 
 ### Create service
 
@@ -66,8 +68,42 @@ plain API key in the `X-API-Key` header.
 ```
 
 `level` is one of `DEBUG`, `INFO`, `WARN`, `ERROR`, `CRITICAL`, `FATAL`.
-The errors list supports `page` (zero-based, default `0`) and `size` (default
-`20`, clamped to at most `100`) while keeping the JSON array response shape.
+Each error event stores a deterministic `fingerprint`: SHA-256 over `level`, the
+normalized `message` and the first significant `stackTrace` line (when present).
+The error event response includes `fingerprint`.
+
+The errors list supports `level` (`DEBUG|INFO|WARN|ERROR|CRITICAL|FATAL`),
+`from`/`to` (ISO-8601 `Instant` bounds on `occurredAt`), `page` (zero-based,
+default `0`) and `size` (default `20`, clamped to at most `100`) while keeping
+the JSON array response shape.
+
+`GET /api/v1/devpulse/services/{id}/error-groups` returns grouped errors:
+
+```json
+[
+  {
+    "fingerprint": "64-char-sha256",
+    "level": "ERROR",
+    "sampleMessage": "Database unavailable",
+    "count": 2,
+    "firstSeenAt": "2026-02-01T10:00:00Z",
+    "lastSeenAt": "2026-02-01T11:00:00Z"
+  }
+]
+```
+
+`GET /api/v1/devpulse/services/{id}/stats` returns totals for the optional
+`from`/`to` window:
+
+```json
+{
+  "countsByLevel": {"DEBUG": 0, "INFO": 0, "WARN": 1, "ERROR": 2, "CRITICAL": 0, "FATAL": 0},
+  "totalErrors": 3,
+  "uniqueGroups": 2
+}
+```
+
+All analytics endpoints verify `ownerId`; a foreign service returns `404 Not Found`.
 
 `occurredAt` is optional and defaults to the current time. `message` is limited
 to 1000 characters and `stackTrace` to 10000 characters (`400 Bad Request` when
@@ -122,9 +158,13 @@ Requests above the limit return `429 Too Many Requests` as `ProblemDetail`.
 ## Database
 
 - Schema: `devpulse`
-- Migration: `modules/devpulse/src/main/resources/db/migration/devpulse/V1__create_monitoring_tables.sql`
+- Migrations:
+  - `V1__create_monitoring_tables.sql`
+  - `V2__add_indexes.sql`
+  - `V3__add_error_fingerprint.sql`
 - Flyway history: isolated in the `devpulse` schema
 - Tables:
   - `devpulse.monitored_services` — owner-scoped services with unique API key hash
   - `devpulse.error_events` — errors with an internal FK to `monitored_services`
+    and `fingerprint` indexed by `(service_id, fingerprint, occurred_at)`
 - There is no FK from `project_id` to `devvault.projects`: modules are data-isolated.

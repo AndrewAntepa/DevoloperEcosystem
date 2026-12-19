@@ -37,6 +37,12 @@ public class DeploymentJpaEntity {
     @Column(name = "deployed_at", nullable = false)
     private Instant deployedAt;
 
+    @Column(name = "log_output", columnDefinition = "TEXT")
+    private String logOutput;
+
+    @Column(name = "previous_deployment_id")
+    private UUID previousDeploymentId;
+
     protected DeploymentJpaEntity() {
     }
 
@@ -47,7 +53,9 @@ public class DeploymentJpaEntity {
             UUID projectId,
             String version,
             DeploymentStatus status,
-            Instant deployedAt
+            Instant deployedAt,
+            String logOutput,
+            UUID previousDeploymentId
     ) {
         this.id = id;
         this.ownerId = ownerId;
@@ -56,6 +64,8 @@ public class DeploymentJpaEntity {
         this.version = version;
         this.status = status;
         this.deployedAt = deployedAt;
+        this.logOutput = logOutput;
+        this.previousDeploymentId = previousDeploymentId;
     }
 
     static DeploymentJpaEntity fromDomain(Deployment deployment) {
@@ -66,7 +76,9 @@ public class DeploymentJpaEntity {
                 deployment.projectId(),
                 deployment.version(),
                 deployment.status(),
-                deployment.deployedAt()
+                deployment.deployedAt(),
+                deployment.logOutput(),
+                deployment.previousDeploymentId()
         );
     }
 
@@ -78,7 +90,9 @@ public class DeploymentJpaEntity {
                 projectId,
                 version,
                 status,
-                deployedAt
+                deployedAt,
+                logOutput,
+                previousDeploymentId
         );
     }
 }

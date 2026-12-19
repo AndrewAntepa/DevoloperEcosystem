@@ -71,7 +71,23 @@ export interface ErrorEvent {
   level: ErrorLevel;
   message: string;
   stackTrace: string | null;
+  fingerprint?: string;
   occurredAt: string;
+}
+
+export interface ErrorGroup {
+  fingerprint: string;
+  level: ErrorLevel;
+  sampleMessage: string;
+  count: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export interface ErrorStats {
+  countsByLevel: Partial<Record<ErrorLevel, number>>;
+  totalErrors: number;
+  uniqueGroups: number;
 }
 
 export type Environment = "DEV" | "STAGING" | "PROD";
@@ -100,6 +116,8 @@ export interface Deployment {
   version: string;
   status: DeploymentStatus;
   deployedAt: string;
+  logOutput: string | null;
+  previousDeploymentId: string | null;
 }
 
 export interface Backup {

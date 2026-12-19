@@ -5,11 +5,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.developerecosystem.devpulse.application.security.ApiKeyManager;
 import com.developerecosystem.devpulse.domain.error.ErrorEvent;
 import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
+import com.developerecosystem.devpulse.domain.error.ErrorGroup;
+import com.developerecosystem.devpulse.domain.error.ErrorLevel;
+import com.developerecosystem.devpulse.domain.error.ErrorStats;
 import com.developerecosystem.devpulse.domain.service.MonitoredService;
 import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
 import com.developerecosystem.shared.pagination.PageQuery;
 import com.developerecosystem.shared.project.ProjectAccessApi;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.cache.annotation.CacheEvict;
@@ -95,6 +100,58 @@ public class MonitoredServiceService {
                 pageQuery.page(),
                 pageQuery.size()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<ErrorEvent> listErrors(
+            UUID ownerId,
+            UUID serviceId,
+            ErrorLevel level,
+            Instant from,
+            Instant to,
+            Integer page,
+            Integer size
+    ) {
+        MonitoredService service = findOwnedService(ownerId, serviceId);
+        PageQuery pageQuery = PageQuery.of(page, size);
+        return errorEventRepository.searchByServiceId(
+                service.id(),
+                level,
+                from,
+                to,
+                pageQuery.page(),
+                pageQuery.size()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<ErrorGroup> listErrorGroups(
+            UUID ownerId,
+            UUID serviceId,
+            Instant from,
+            Instant to
+    ) {
+        MonitoredService service = findOwnedService(ownerId, serviceId);
+        return errorEventRepository.findErrorGroups(service.id(), from, to);
+    }
+
+    @Transactional(readOnly = true)
+    public ErrorStats getErrorStats(UUID ownerId, UUID serviceId, Instant from, Instant to) {
+        MonitoredService service = findOwnedService(ownerId, serviceId);
+        Map<ErrorLevel, Long> countsByLevel = errorEventRepository.countByLevel(
+                service.id(),
+                from,
+                to
+        );
+        long totalErrors = countsByLevel.values().stream()
+                .mapToLong(Long::longValue)
+                .sum();
+        long uniqueGroups = errorEventRepository.countDistinctFingerprints(
+                service.id(),
+                from,
+                to
+        );
+        return new ErrorStats(countsByLevel, totalErrors, uniqueGroups);
     }
 
     private MonitoredService findOwnedService(UUID ownerId, UUID serviceId) {

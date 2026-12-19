@@ -10,6 +10,7 @@ public record ErrorEvent(
         ErrorLevel level,
         String message,
         String stackTrace,
+        String fingerprint,
         Instant occurredAt
 ) {
 
@@ -31,6 +32,28 @@ public record ErrorEvent(
         if (stackTrace != null && stackTrace.length() > 10000) {
             throw new IllegalArgumentException("stackTrace must not exceed 10000 characters");
         }
+        if (fingerprint == null || fingerprint.isBlank()) {
+            fingerprint = ErrorFingerprint.compute(level, message, stackTrace);
+        }
+    }
+
+    public ErrorEvent(
+            UUID id,
+            UUID serviceId,
+            ErrorLevel level,
+            String message,
+            String stackTrace,
+            Instant occurredAt
+    ) {
+        this(
+                id,
+                serviceId,
+                level,
+                message,
+                stackTrace,
+                ErrorFingerprint.compute(level, message, stackTrace),
+                occurredAt
+        );
     }
 
     public static ErrorEvent create(
@@ -40,12 +63,15 @@ public record ErrorEvent(
             String stackTrace,
             Instant occurredAt
     ) {
+        String normalizedStackTrace = normalizeNullable(stackTrace);
+        String normalizedMessage = message == null ? null : message.trim();
         return new ErrorEvent(
                 UUID.randomUUID(),
                 serviceId,
                 level,
-                message,
-                stackTrace,
+                normalizedMessage,
+                normalizedStackTrace,
+                ErrorFingerprint.compute(level, normalizedMessage, normalizedStackTrace),
                 occurredAt != null ? occurredAt : Instant.now()
         );
     }

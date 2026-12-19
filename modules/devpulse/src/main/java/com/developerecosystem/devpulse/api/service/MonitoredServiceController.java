@@ -3,11 +3,17 @@ package com.developerecosystem.devpulse.api.service;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import com.developerecosystem.devpulse.api.error.ErrorEventResponse;
+import com.developerecosystem.devpulse.api.error.ErrorGroupResponse;
+import com.developerecosystem.devpulse.api.error.ErrorStatsResponse;
 import com.developerecosystem.devpulse.application.service.CreatedService;
 import com.developerecosystem.devpulse.application.service.MonitoredServiceService;
+import com.developerecosystem.devpulse.domain.error.ErrorLevel;
+import com.developerecosystem.devpulse.domain.error.ErrorStats;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -79,13 +85,53 @@ public class MonitoredServiceController {
     public List<ErrorEventResponse> errors(
             Authentication authentication,
             @PathVariable UUID serviceId,
+            @RequestParam(required = false) ErrorLevel level,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(defaultValue = "0") Integer page,
             @RequestParam(defaultValue = "20") Integer size
     ) {
         return monitoredServiceService
-                .listErrors(currentUserId(authentication), serviceId, page, size).stream()
+                .listErrors(currentUserId(authentication), serviceId, level, from, to, page, size)
+                .stream()
                 .map(ErrorEventResponse::from)
                 .toList();
+    }
+
+    @GetMapping("/{serviceId}/error-groups")
+    public List<ErrorGroupResponse> errorGroups(
+            Authentication authentication,
+            @PathVariable UUID serviceId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to
+    ) {
+        return monitoredServiceService
+                .listErrorGroups(currentUserId(authentication), serviceId, from, to)
+                .stream()
+                .map(ErrorGroupResponse::from)
+                .toList();
+    }
+
+    @GetMapping("/{serviceId}/stats")
+    public ErrorStatsResponse stats(
+            Authentication authentication,
+            @PathVariable UUID serviceId,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to
+    ) {
+        ErrorStats stats = monitoredServiceService.getErrorStats(
+                currentUserId(authentication),
+                serviceId,
+                from,
+                to
+        );
+        return ErrorStatsResponse.from(stats);
     }
 
     private static UUID currentUserId(Authentication authentication) {

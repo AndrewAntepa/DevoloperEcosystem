@@ -31,6 +31,9 @@ public class ErrorEventJpaEntity {
     @Column(name = "stack_trace", columnDefinition = "TEXT")
     private String stackTrace;
 
+    @Column(length = 64)
+    private String fingerprint;
+
     @Column(name = "occurred_at", nullable = false)
     private Instant occurredAt;
 
@@ -43,6 +46,7 @@ public class ErrorEventJpaEntity {
             ErrorLevel level,
             String message,
             String stackTrace,
+            String fingerprint,
             Instant occurredAt
     ) {
         this.id = id;
@@ -50,6 +54,7 @@ public class ErrorEventJpaEntity {
         this.level = level;
         this.message = message;
         this.stackTrace = stackTrace;
+        this.fingerprint = fingerprint;
         this.occurredAt = occurredAt;
     }
 
@@ -60,6 +65,7 @@ public class ErrorEventJpaEntity {
                 event.level(),
                 event.message(),
                 event.stackTrace(),
+                event.fingerprint(),
                 event.occurredAt()
         );
     }
@@ -71,6 +77,7 @@ public class ErrorEventJpaEntity {
                 level,
                 message,
                 stackTrace,
+                fingerprint,
                 occurredAt
         );
     }

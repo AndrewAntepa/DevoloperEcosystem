@@ -39,7 +39,9 @@ public class DeploymentController {
                 request.serverId(),
                 request.projectId(),
                 request.version(),
-                request.status()
+                request.status(),
+                request.logOutput(),
+                request.previousDeploymentId()
         );
         return DeploymentResponse.from(deployment);
     }

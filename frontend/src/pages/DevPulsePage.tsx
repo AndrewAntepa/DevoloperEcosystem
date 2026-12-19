@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, api } from "../api/client";
-import type { CreatedService, ErrorEvent, ErrorLevel, MonitoredService } from "../api/types";
+import type {
+  CreatedService,
+  ErrorEvent,
+  ErrorGroup,
+  ErrorLevel,
+  ErrorStats,
+  MonitoredService,
+} from "../api/types";
 import ProjectSelect from "../components/ProjectSelect";
 import { useProjects } from "../hooks/useProjects";
 import { errorText, formatDate } from "../utils/format";
@@ -15,6 +22,12 @@ export default function DevPulsePage() {
   const [selectedService, setSelectedService] = useState<MonitoredService | null>(null);
   const [errors, setErrors] = useState<ErrorEvent[]>([]);
   const [errorsLoading, setErrorsLoading] = useState(false);
+  const [errorLevelFilter, setErrorLevelFilter] = useState<ErrorLevel | "">("");
+  const [viewMode, setViewMode] = useState<"events" | "groups">("events");
+  const [errorGroups, setErrorGroups] = useState<ErrorGroup[]>([]);
+  const [errorGroupsLoading, setErrorGroupsLoading] = useState(false);
+  const [stats, setStats] = useState<ErrorStats | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
   const [serviceName, setServiceName] = useState("");
   const [serviceProjectId, setServiceProjectId] = useState("");
   const [createdService, setCreatedService] = useState<CreatedService | null>(null);
@@ -46,24 +59,71 @@ export default function DevPulsePage() {
     }
   }, [projectFilter]);
 
-  const loadErrors = useCallback(async (service: MonitoredService) => {
-    setErrorsLoading(true);
-    setError(null);
+  const loadErrors = useCallback(
+    async (service: MonitoredService, levelFilter: ErrorLevel | "" = "") => {
+      setErrorsLoading(true);
+      setError(null);
 
+      try {
+        const query = levelFilter ? `?level=${encodeURIComponent(levelFilter)}` : "";
+        setErrors(
+          await api.get<ErrorEvent[]>(
+            `/api/v1/devpulse/services/${service.id}/errors${query}`,
+          ),
+        );
+      } catch (requestError) {
+        setError(errorText(requestError));
+      } finally {
+        setErrorsLoading(false);
+      }
+    },
+    [],
+  );
+
+  const loadGroups = useCallback(async (service: MonitoredService) => {
+    setErrorGroupsLoading(true);
     try {
-      setErrors(
-        await api.get<ErrorEvent[]>(`/api/v1/devpulse/services/${service.id}/errors`),
+      setErrorGroups(
+        await api.get<ErrorGroup[]>(`/api/v1/devpulse/services/${service.id}/error-groups`),
       );
     } catch (requestError) {
       setError(errorText(requestError));
     } finally {
-      setErrorsLoading(false);
+      setErrorGroupsLoading(false);
+    }
+  }, []);
+
+  const loadStats = useCallback(async (service: MonitoredService) => {
+    setStatsLoading(true);
+    try {
+      setStats(
+        await api.get<ErrorStats>(`/api/v1/devpulse/services/${service.id}/stats`),
+      );
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setStatsLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void loadServices();
   }, [loadServices]);
+
+  useEffect(() => {
+    if (!selectedService) {
+      return;
+    }
+    void loadErrors(selectedService, errorLevelFilter);
+  }, [selectedService, errorLevelFilter, loadErrors]);
+
+  useEffect(() => {
+    if (!selectedService) {
+      return;
+    }
+    void loadGroups(selectedService);
+    void loadStats(selectedService);
+  }, [selectedService, loadGroups, loadStats]);
 
   async function createService(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,6 +148,8 @@ export default function DevPulsePage() {
       setServiceProjectId(projectFilter);
       setSelectedService(null);
       setErrors([]);
+      setErrorGroups([]);
+      setStats(null);
       await loadServices();
     } catch (requestError) {
       setError(errorText(requestError));
@@ -111,8 +173,13 @@ export default function DevPulsePage() {
   }
 
   function selectService(service: MonitoredService) {
+    if (selectedService?.id === service.id) {
+      void loadErrors(service, errorLevelFilter);
+      void loadGroups(service);
+      void loadStats(service);
+      return;
+    }
     setSelectedService(service);
-    void loadErrors(service);
   }
 
   async function rotateServiceKey() {
@@ -203,7 +270,11 @@ export default function DevPulsePage() {
 
       setTestResult(`Ошибка принята: ${created.id}`);
       if (selectedService?.id === created.serviceId) {
-        await loadErrors(selectedService);
+        await Promise.all([
+          loadErrors(selectedService, errorLevelFilter),
+          loadGroups(selectedService),
+          loadStats(selectedService),
+        ]);
       }
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.status === 429) {
@@ -288,6 +359,8 @@ export default function DevPulsePage() {
                     setProjectFilter(value);
                     setSelectedService(null);
                     setErrors([]);
+                    setErrorGroups([]);
+                    setStats(null);
                   }}
                 />
               </div>
@@ -386,30 +459,126 @@ export default function DevPulsePage() {
               <div className="empty-state compact">
                 Выберите сервис в списке, чтобы увидеть последние ошибки.
               </div>
-            ) : errorsLoading ? (
-              <div className="empty-state compact">Загружаем ошибки...</div>
-            ) : errors.length === 0 ? (
-              <div className="empty-state compact">У этого сервиса пока нет ошибок.</div>
             ) : (
-              <div className="error-list">
-                {errors.map((event) => (
-                  <article className="error-item" key={event.id}>
-                    <div className="error-head">
-                      <span className={`level level-${event.level.toLowerCase()}`}>
-                        {event.level}
-                      </span>
-                      <time>{formatDate(event.occurredAt)}</time>
+              <>
+                <div className="metrics" aria-label="Статистика ошибок">
+                  <div className="metric">
+                    <strong>{stats?.totalErrors ?? 0}</strong>
+                    <span>всего ошибок</span>
+                  </div>
+                  <div className="metric">
+                    <strong>{stats?.uniqueGroups ?? 0}</strong>
+                    <span>групп</span>
+                  </div>
+                  {stats
+                    ? LEVELS.filter(
+                        (level) => (stats.countsByLevel[level] ?? 0) > 0,
+                      ).map((level) => (
+                        <span className="chip" key={level}>
+                          {level}: {stats.countsByLevel[level]}
+                        </span>
+                      ))
+                    : null}
+                </div>
+                {statsLoading ? (
+                  <span className="muted small">Загружаем статистику...</span>
+                ) : null}
+
+                <div className="filter-bar">
+                  <label className="field">
+                    <span>Уровень</span>
+                    <select
+                      aria-label="Фильтр по уровню"
+                      value={errorLevelFilter}
+                      onChange={(event) =>
+                        setErrorLevelFilter(event.target.value as ErrorLevel | "")
+                      }
+                    >
+                      <option value="">Все уровни</option>
+                      {LEVELS.map((level) => (
+                        <option key={level} value={level}>
+                          {level}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="card-actions">
+                    <button
+                      type="button"
+                      className={`button small ${
+                        viewMode === "events" ? "primary" : "ghost"
+                      }`}
+                      aria-pressed={viewMode === "events"}
+                      onClick={() => setViewMode("events")}
+                    >
+                      События
+                    </button>
+                    <button
+                      type="button"
+                      className={`button small ${
+                        viewMode === "groups" ? "primary" : "ghost"
+                      }`}
+                      aria-pressed={viewMode === "groups"}
+                      onClick={() => setViewMode("groups")}
+                    >
+                      Группы
+                    </button>
+                  </div>
+                </div>
+
+                {viewMode === "events" ? (
+                  errorsLoading ? (
+                    <div className="empty-state compact">Загружаем ошибки...</div>
+                  ) : errors.length === 0 ? (
+                    <div className="empty-state compact">
+                      У этого сервиса пока нет ошибок.
                     </div>
-                    <p>{event.message}</p>
-                    {event.stackTrace ? (
-                      <details className="stack-trace">
-                        <summary>Stack trace</summary>
-                        <pre>{event.stackTrace}</pre>
-                      </details>
-                    ) : null}
-                  </article>
-                ))}
-              </div>
+                  ) : (
+                    <div className="error-list">
+                      {errors.map((event) => (
+                        <article className="error-item" key={event.id}>
+                          <div className="error-head">
+                            <span className={`level level-${event.level.toLowerCase()}`}>
+                              {event.level}
+                            </span>
+                            <time>{formatDate(event.occurredAt)}</time>
+                          </div>
+                          <p>{event.message}</p>
+                          {event.stackTrace ? (
+                            <details className="stack-trace">
+                              <summary>Stack trace</summary>
+                              <pre>{event.stackTrace}</pre>
+                            </details>
+                          ) : null}
+                        </article>
+                      ))}
+                    </div>
+                  )
+                ) : errorGroupsLoading ? (
+                  <div className="empty-state compact">Загружаем группы...</div>
+                ) : errorGroups.length === 0 ? (
+                  <div className="empty-state compact">Групп ошибок пока нет.</div>
+                ) : (
+                  <div className="error-list">
+                    {errorGroups.map((group) => (
+                      <article className="error-item" key={group.fingerprint}>
+                        <div className="error-head">
+                          <span className={`level level-${group.level.toLowerCase()}`}>
+                            {group.level}
+                          </span>
+                          <span className="chip">{group.count}×</span>
+                          <time>{formatDate(group.lastSeenAt)}</time>
+                        </div>
+                        <p>{group.sampleMessage}</p>
+                        <span className="muted small">
+                          fingerprint: {group.fingerprint.slice(0, 12)}… · first:{" "}
+                          {formatDate(group.firstSeenAt)}
+                        </span>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
 

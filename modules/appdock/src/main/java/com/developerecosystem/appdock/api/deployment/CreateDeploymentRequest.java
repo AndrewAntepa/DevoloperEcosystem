@@ -16,6 +16,11 @@ public record CreateDeploymentRequest(
         @Size(max = 100, message = "version must not exceed 100 characters")
         String version,
 
-        DeploymentStatus status
+        DeploymentStatus status,
+
+        @Size(max = 100000, message = "logOutput must not exceed 100000 characters")
+        String logOutput,
+
+        UUID previousDeploymentId
 ) {
 }

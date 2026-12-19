@@ -72,9 +72,37 @@ class ErrorIngestionServiceTest {
         assertThat(event.level()).isEqualTo(ErrorLevel.ERROR);
         assertThat(event.message()).isEqualTo("Database unavailable");
         assertThat(event.stackTrace()).isEqualTo("stack trace");
+        assertThat(event.fingerprint()).hasSize(64).matches("[0-9a-f]{64}");
         assertThat(event.occurredAt()).isEqualTo(OCCURRED_AT);
         then(rateLimiter).should().checkAllowed(SERVICE_ID);
         then(cacheEvictor).should().evict(OWNER_ID, PROJECT_ID);
+    }
+
+    @Test
+    void ingestComputesStableFingerprintForRepeatedErrors() {
+        given(apiKeyManager.hash(API_KEY)).willReturn(API_KEY_HASH);
+        given(apiKeyManager.matches(API_KEY, API_KEY_HASH)).willReturn(true);
+        given(serviceRepository.findByApiKeyHash(API_KEY_HASH))
+                .willReturn(Optional.of(service(PROJECT_ID)));
+        given(errorEventRepository.save(any(ErrorEvent.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+
+        ErrorEvent first = errorIngestionService.ingest(
+                API_KEY,
+                ErrorLevel.ERROR,
+                "Database   unavailable",
+                "java.sql.SQLException: down\nat A.b(A.java:1)",
+                OCCURRED_AT
+        );
+        ErrorEvent second = errorIngestionService.ingest(
+                API_KEY,
+                ErrorLevel.ERROR,
+                "Database unavailable",
+                "java.sql.SQLException: down\nat C.d(C.java:9)",
+                OCCURRED_AT
+        );
+
+        assertThat(first.fingerprint()).isEqualTo(second.fingerprint());
     }
 
     @Test
