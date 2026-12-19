@@ -86,14 +86,18 @@ export default function AppDockPage() {
       setError("Название и host сервера обязательны");
       return;
     }
+    if (serverName.trim().length > 255 || serverHost.trim().length > 255) {
+      setError("Название и host сервера не должны превышать 255 символов");
+      return;
+    }
 
     setSavingServer(true);
     setError(null);
 
     try {
       await api.post<Server>("/api/v1/appdock/servers", {
-        name: serverName,
-        host: serverHost,
+        name: serverName.trim(),
+        host: serverHost.trim(),
         environment: serverEnvironment,
       });
       setServerName("");
@@ -116,6 +120,10 @@ export default function AppDockPage() {
       setError("Версия обязательна");
       return;
     }
+    if (deploymentVersion.trim().length > 100) {
+      setError("Версия не должна превышать 100 символов");
+      return;
+    }
 
     setSavingDeployment(true);
     setError(null);
@@ -124,7 +132,7 @@ export default function AppDockPage() {
       await api.post<Deployment>("/api/v1/appdock/deployments", {
         serverId: deploymentServerId,
         projectId: deploymentProjectId || undefined,
-        version: deploymentVersion,
+        version: deploymentVersion.trim(),
         status: deploymentStatus,
       });
       setDeploymentVersion("1.0.0");
@@ -177,6 +185,7 @@ export default function AppDockPage() {
                   value={serverName}
                   onChange={(event) => setServerName(event.target.value)}
                   placeholder="Production API"
+                  maxLength={255}
                   required
                 />
               </label>
@@ -187,6 +196,7 @@ export default function AppDockPage() {
                   value={serverHost}
                   onChange={(event) => setServerHost(event.target.value)}
                   placeholder="api.example.com"
+                  maxLength={255}
                   required
                 />
               </label>
@@ -287,6 +297,7 @@ export default function AppDockPage() {
                   value={deploymentVersion}
                   onChange={(event) => setDeploymentVersion(event.target.value)}
                   placeholder="1.0.0"
+                  maxLength={100}
                   required
                 />
               </label>

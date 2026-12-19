@@ -30,8 +30,21 @@ export function isAuthenticated(): boolean {
   return getToken() !== null;
 }
 
+async function readProblem(response: Response): Promise<ProblemDetails | undefined> {
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object") {
+      return body as ProblemDetails;
+    }
+  } catch {
+    // Non-JSON responses fall back to status-based errors.
+  }
+  return undefined;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
+  const isApiKeyRequest = headers.has("X-API-Key");
 
   if (init.body !== undefined && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -45,6 +58,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...init, headers });
 
   if (response.status === 401) {
+    if (isApiKeyRequest) {
+      const problem = await readProblem(response);
+      throw new ApiError(
+        401,
+        problem?.detail ?? problem?.title ?? "Неверный API key",
+        problem,
+      );
+    }
+
     clearToken();
     if (window.location.pathname !== "/login") {
       window.location.assign("/login");
@@ -53,16 +75,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   if (!response.ok) {
-    let problem: ProblemDetails | undefined;
-    let message = `Ошибка запроса (${response.status})`;
-
-    try {
-      problem = (await response.json()) as ProblemDetails;
-      message = problem.detail ?? problem.title ?? message;
-    } catch {
-      // Keep the status-based fallback when the response is not JSON.
-    }
-
+    const problem = await readProblem(response);
+    const message =
+      problem?.detail ??
+      problem?.title ??
+      `Ошибка запроса (${response.status})`;
     throw new ApiError(response.status, message, problem);
   }
 

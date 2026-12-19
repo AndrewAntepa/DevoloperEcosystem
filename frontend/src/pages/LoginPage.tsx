@@ -14,6 +14,14 @@ export default function LoginPage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!email.trim() || !password) {
+      setError("Введите email и пароль");
+      return;
+    }
+    if (password.length > 72) {
+      setError("Пароль не должен превышать 72 символа");
+      return;
+    }
     setError(null);
     setLoading(true);
 
@@ -52,6 +60,7 @@ export default function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
               placeholder="you@example.com"
+              maxLength={320}
               required
             />
           </label>
@@ -64,6 +73,7 @@ export default function LoginPage() {
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
               placeholder="••••••••"
+              maxLength={72}
               required
             />
           </label>

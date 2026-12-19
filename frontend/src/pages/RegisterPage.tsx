@@ -12,6 +12,14 @@ export default function RegisterPage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!email.trim()) {
+      setError("Введите email");
+      return;
+    }
+    if (password.length < 8 || password.length > 72) {
+      setError("Пароль должен содержать от 8 до 72 символов");
+      return;
+    }
     setError(null);
     setLoading(true);
 
@@ -52,6 +60,7 @@ export default function RegisterPage() {
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
               placeholder="you@example.com"
+              maxLength={320}
               required
             />
           </label>
@@ -65,6 +74,7 @@ export default function RegisterPage() {
               autoComplete="new-password"
               placeholder="Минимум 8 символов"
               minLength={8}
+              maxLength={72}
               required
             />
           </label>

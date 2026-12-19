@@ -62,6 +62,18 @@ export default function DevVaultPage() {
       setError("Название проекта обязательно");
       return;
     }
+    if (name.length > 255) {
+      setError("Название проекта не должно превышать 255 символов");
+      return;
+    }
+    if (form.description.length > 4000) {
+      setError("Описание не должно превышать 4000 символов");
+      return;
+    }
+    if (form.repoUrl.length > 2048) {
+      setError("URL репозитория не должен превышать 2048 символов");
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -166,6 +178,7 @@ export default function DevVaultPage() {
                   value={form.name}
                   onChange={(event) => updateField("name", event.target.value)}
                   placeholder="Developer Ecosystem"
+                  maxLength={255}
                   required
                 />
               </label>
@@ -176,6 +189,7 @@ export default function DevVaultPage() {
                   value={form.repoUrl}
                   onChange={(event) => updateField("repoUrl", event.target.value)}
                   placeholder="https://github.com/..."
+                  maxLength={2048}
                 />
               </label>
 
@@ -186,6 +200,7 @@ export default function DevVaultPage() {
                   onChange={(event) => updateField("description", event.target.value)}
                   placeholder="Коротко о проекте"
                   rows={3}
+                  maxLength={4000}
                 />
               </label>
             </div>

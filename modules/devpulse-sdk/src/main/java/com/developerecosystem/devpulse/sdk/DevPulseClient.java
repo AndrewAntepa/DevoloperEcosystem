@@ -12,8 +12,11 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
-public final class DevPulseClient {
+public final class DevPulseClient implements AutoCloseable {
 
     private static final String INGEST_PATH = "/api/v1/devpulse/ingest/errors";
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
@@ -22,6 +25,9 @@ public final class DevPulseClient {
     private final URI ingestUri;
     private final String apiKey;
     private final Duration timeout;
+    private final boolean failSilently;
+    private final ExecutorService managedExecutor;
+    private final AtomicBoolean closed = new AtomicBoolean(false);
 
     private DevPulseClient(Builder builder) {
         String normalizedBaseUrl = requireText(builder.baseUrl, "baseUrl");
@@ -41,13 +47,28 @@ public final class DevPulseClient {
         if (timeout.isZero() || timeout.isNegative()) {
             throw new IllegalArgumentException("timeout must be positive");
         }
+        this.failSilently = builder.failSilently;
         this.ingestUri = URI.create(normalizedBaseUrl + INGEST_PATH);
 
-        HttpClient.Builder httpClientBuilder = HttpClient.newBuilder().connectTimeout(timeout);
-        if (builder.executor != null) {
-            httpClientBuilder.executor(builder.executor);
+        Executor executor = builder.executor;
+        if (executor == null) {
+            ExecutorService owned = Executors.newCachedThreadPool(runnable -> {
+                Thread thread = new Thread(runnable, "devpulse-sdk");
+                thread.setDaemon(true);
+                return thread;
+            });
+            this.managedExecutor = owned;
+            executor = owned;
+        } else if (executor instanceof ExecutorService executorService) {
+            this.managedExecutor = executorService;
+        } else {
+            this.managedExecutor = null;
         }
-        this.httpClient = httpClientBuilder.build();
+
+        this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(timeout)
+                .executor(executor)
+                .build();
     }
 
     public static Builder builder() {
@@ -67,6 +88,120 @@ public final class DevPulseClient {
     }
 
     public void reportError(ErrorLevel level, Throwable throwable) {
+        ThrowableErrorDetails details = describe(throwable);
+        reportError(level, details.message(), details.stackTrace());
+    }
+
+    /**
+     * Best-effort reporting that never throws to the caller.
+     *
+     * @return {@code true} when DevPulse accepted the error, {@code false} otherwise
+     */
+    public boolean reportErrorSafely(ErrorLevel level, String message, String stackTrace) {
+        try {
+            ensureOpen();
+            validateInput(level, message);
+            sendAsync(level, message, stackTrace)
+                    .thenAccept(DevPulseClient::validateResponse)
+                    .join();
+            return true;
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    /**
+     * Best-effort reporting of a throwable that never throws to the caller.
+     */
+    public boolean reportErrorSafely(ErrorLevel level, Throwable throwable) {
+        try {
+            ThrowableErrorDetails details = describe(throwable);
+            return reportErrorSafely(level, details.message(), details.stackTrace());
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
+    public CompletableFuture<Void> reportErrorAsync(
+            ErrorLevel level,
+            String message,
+            String stackTrace
+    ) {
+        ensureOpen();
+        validateInput(level, message);
+
+        return sendAsync(level, message, stackTrace)
+                .handle((response, failure) -> {
+                    if (failure != null) {
+                        if (failSilently) {
+                            return null;
+                        }
+                        Throwable cause = failure instanceof CompletionException
+                                && failure.getCause() != null
+                                ? failure.getCause()
+                                : failure;
+                        throw new DevPulseException("Failed to report error to DevPulse", cause);
+                    }
+
+                    if (failSilently) {
+                        try {
+                            validateResponse(response);
+                        } catch (RuntimeException ignored) {
+                            // failSilently treats delivery/status errors as non-fatal
+                        }
+                        return null;
+                    }
+
+                    validateResponse(response);
+                    return null;
+                });
+    }
+
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        if (managedExecutor != null) {
+            managedExecutor.shutdownNow();
+        }
+    }
+
+    private CompletableFuture<HttpResponse<String>> sendAsync(
+            ErrorLevel level,
+            String message,
+            String stackTrace
+    ) {
+        HttpRequest request = HttpRequest.newBuilder(ingestUri)
+                .timeout(timeout)
+                .header("X-API-Key", apiKey)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        jsonBody(level, message, stackTrace),
+                        StandardCharsets.UTF_8
+                ))
+                .build();
+
+        return httpClient.sendAsync(
+                request,
+                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
+        );
+    }
+
+    private void ensureOpen() {
+        if (closed.get()) {
+            throw new IllegalStateException("DevPulseClient is closed");
+        }
+    }
+
+    private static void validateInput(ErrorLevel level, String message) {
+        Objects.requireNonNull(level, "level");
+        if (message == null || message.isBlank()) {
+            throw new IllegalArgumentException("message must not be blank");
+        }
+    }
+
+    private static ThrowableErrorDetails describe(Throwable throwable) {
         Objects.requireNonNull(throwable, "throwable");
 
         String message = throwable.getMessage();
@@ -78,44 +213,7 @@ public final class DevPulseClient {
         PrintWriter writer = new PrintWriter(stackTrace);
         throwable.printStackTrace(writer);
         writer.flush();
-
-        reportError(level, message, stackTrace.toString());
-    }
-
-    public CompletableFuture<Void> reportErrorAsync(
-            ErrorLevel level,
-            String message,
-            String stackTrace
-    ) {
-        Objects.requireNonNull(level, "level");
-        if (message == null || message.isBlank()) {
-            throw new IllegalArgumentException("message must not be blank");
-        }
-
-        HttpRequest request = HttpRequest.newBuilder(ingestUri)
-                .timeout(timeout)
-                .header("X-API-Key", apiKey)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(
-                        jsonBody(level, message, stackTrace),
-                        StandardCharsets.UTF_8
-                ))
-                .build();
-
-        return httpClient
-                .sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .handle((response, failure) -> {
-                    if (failure != null) {
-                        Throwable cause = failure instanceof CompletionException
-                                && failure.getCause() != null
-                                ? failure.getCause()
-                                : failure;
-                        throw new DevPulseException("Failed to report error to DevPulse", cause);
-                    }
-
-                    validateResponse(response);
-                    return null;
-                });
+        return new ThrowableErrorDetails(message, stackTrace.toString());
     }
 
     private static void validateResponse(HttpResponse<String> response) {
@@ -176,12 +274,16 @@ public final class DevPulseClient {
         return value.trim();
     }
 
+    private record ThrowableErrorDetails(String message, String stackTrace) {
+    }
+
     public static final class Builder {
 
         private String baseUrl;
         private String apiKey;
         private Duration timeout = DEFAULT_TIMEOUT;
         private Executor executor;
+        private boolean failSilently;
 
         private Builder() {
         }
@@ -204,6 +306,15 @@ public final class DevPulseClient {
         public Builder executor(Executor executor) {
             this.executor = executor;
             return this;
+        }
+
+        public Builder failSilently(boolean failSilently) {
+            this.failSilently = failSilently;
+            return this;
+        }
+
+        public Builder failSilently() {
+            return failSilently(true);
         }
 
         public DevPulseClient build() {
