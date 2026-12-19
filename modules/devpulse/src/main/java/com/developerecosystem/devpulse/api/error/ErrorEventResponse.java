@@ -11,6 +11,7 @@ public record ErrorEventResponse(
         ErrorLevel level,
         String message,
         String stackTrace,
+        String fingerprint,
         Instant occurredAt
 ) {
 
@@ -21,6 +22,7 @@ public record ErrorEventResponse(
                 event.level(),
                 event.message(),
                 event.stackTrace(),
+                event.fingerprint(),
                 event.occurredAt()
         );
     }

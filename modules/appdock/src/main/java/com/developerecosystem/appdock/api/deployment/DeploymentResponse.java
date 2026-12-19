@@ -12,7 +12,9 @@ public record DeploymentResponse(
         UUID projectId,
         String version,
         DeploymentStatus status,
-        Instant deployedAt
+        Instant deployedAt,
+        String logOutput,
+        UUID previousDeploymentId
 ) {
 
     public static DeploymentResponse from(Deployment deployment) {
@@ -23,7 +25,9 @@ public record DeploymentResponse(
                 deployment.projectId(),
                 deployment.version(),
                 deployment.status(),
-                deployment.deployedAt()
+                deployment.deployedAt(),
+                deployment.logOutput(),
+                deployment.previousDeploymentId()
         );
     }
 }

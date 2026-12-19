@@ -32,6 +32,7 @@ export default function AppDockPage() {
   const [deploymentProjectId, setDeploymentProjectId] = useState("");
   const [deploymentVersion, setDeploymentVersion] = useState("1.0.0");
   const [deploymentStatus, setDeploymentStatus] = useState<DeploymentStatus>("SUCCESS");
+  const [deploymentLogOutput, setDeploymentLogOutput] = useState("");
   const [projectFilter, setProjectFilter] = useState("");
   const [serverFilter, setServerFilter] = useState("");
   const [savingServer, setSavingServer] = useState(false);
@@ -124,6 +125,10 @@ export default function AppDockPage() {
       setError("Версия не должна превышать 100 символов");
       return;
     }
+    if (deploymentLogOutput.length > 100000) {
+      setError("Лог деплоя не должен превышать 100000 символов");
+      return;
+    }
 
     setSavingDeployment(true);
     setError(null);
@@ -134,8 +139,10 @@ export default function AppDockPage() {
         projectId: deploymentProjectId || undefined,
         version: deploymentVersion.trim(),
         status: deploymentStatus,
+        logOutput: deploymentLogOutput.trim() || undefined,
       });
       setDeploymentVersion("1.0.0");
+      setDeploymentLogOutput("");
       await loadDeployments();
     } catch (requestError) {
       setError(errorText(requestError));
@@ -317,6 +324,17 @@ export default function AppDockPage() {
                   ))}
                 </select>
               </label>
+
+              <label className="field full">
+                <span>Лог деплоя (опционально)</span>
+                <textarea
+                  value={deploymentLogOutput}
+                  onChange={(event) => setDeploymentLogOutput(event.target.value)}
+                  rows={3}
+                  maxLength={100000}
+                  placeholder="Вывод сборки или деплоя"
+                />
+              </label>
             </div>
 
             <div className="form-actions">
@@ -378,6 +396,17 @@ export default function AppDockPage() {
                         {serverLabel(deployment.serverId)} · {projectLabel(deployment.projectId)} ·{" "}
                         {formatDate(deployment.deployedAt)}
                       </span>
+                      {deployment.previousDeploymentId ? (
+                        <span className="muted small">
+                          previous deployment: {deployment.previousDeploymentId.slice(0, 8)}
+                        </span>
+                      ) : null}
+                      {deployment.logOutput ? (
+                        <details className="stack-trace">
+                          <summary>Лог деплоя</summary>
+                          <pre>{deployment.logOutput}</pre>
+                        </details>
+                      ) : null}
                     </div>
                   </article>
                 ))}

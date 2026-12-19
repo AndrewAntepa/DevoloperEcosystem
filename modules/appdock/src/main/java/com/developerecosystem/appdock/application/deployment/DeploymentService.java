@@ -1,7 +1,6 @@
 package com.developerecosystem.appdock.application.deployment;
 
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-
+import com.developerecosystem.appdock.application.deployment.DeploymentExecutor.DeploymentExecution;
 import com.developerecosystem.appdock.application.server.ServerNotFoundException;
 import com.developerecosystem.appdock.domain.deployment.Deployment;
 import com.developerecosystem.appdock.domain.deployment.DeploymentRepository;
@@ -10,8 +9,11 @@ import com.developerecosystem.appdock.domain.server.ServerRepository;
 import com.developerecosystem.shared.pagination.PageQuery;
 import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,22 @@ public class DeploymentService {
     private final ServerRepository serverRepository;
     private final DeploymentEventPublisher eventPublisher;
     private final Optional<ProjectAccessApi> projectAccessApi;
+    private final DeploymentExecutor deploymentExecutor;
+
+    @Autowired
+    public DeploymentService(
+            DeploymentRepository deploymentRepository,
+            ServerRepository serverRepository,
+            DeploymentEventPublisher eventPublisher,
+            Optional<ProjectAccessApi> projectAccessApi,
+            DeploymentExecutor deploymentExecutor
+    ) {
+        this.deploymentRepository = deploymentRepository;
+        this.serverRepository = serverRepository;
+        this.eventPublisher = eventPublisher;
+        this.projectAccessApi = projectAccessApi;
+        this.deploymentExecutor = deploymentExecutor;
+    }
 
     public DeploymentService(
             DeploymentRepository deploymentRepository,
@@ -33,10 +51,13 @@ public class DeploymentService {
             DeploymentEventPublisher eventPublisher,
             Optional<ProjectAccessApi> projectAccessApi
     ) {
-        this.deploymentRepository = deploymentRepository;
-        this.serverRepository = serverRepository;
-        this.eventPublisher = eventPublisher;
-        this.projectAccessApi = projectAccessApi;
+        this(
+                deploymentRepository,
+                serverRepository,
+                eventPublisher,
+                projectAccessApi,
+                deployment -> new DeploymentExecution(deployment.status(), deployment.logOutput())
+        );
     }
 
     public Deployment create(
@@ -46,18 +67,39 @@ public class DeploymentService {
             String version,
             DeploymentStatus status
     ) {
+        return create(ownerId, serverId, projectId, version, status, null, null);
+    }
+
+    public Deployment create(
+            UUID ownerId,
+            UUID serverId,
+            UUID projectId,
+            String version,
+            DeploymentStatus status,
+            String logOutput,
+            UUID previousDeploymentId
+    ) {
         serverRepository.findByIdAndOwnerId(serverId, ownerId)
                 .orElseThrow(() -> new ServerNotFoundException(serverId));
         validateProjectReference(ownerId, projectId);
+        validatePreviousDeployment(ownerId, previousDeploymentId);
 
         Deployment deployment = Deployment.create(
                 ownerId,
                 serverId,
                 projectId,
                 version,
-                status != null ? status : DEFAULT_STATUS
+                status != null ? status : DEFAULT_STATUS,
+                logOutput,
+                previousDeploymentId
         );
-        Deployment saved = deploymentRepository.save(deployment);
+        DeploymentExecution execution = Objects.requireNonNull(
+                deploymentExecutor.execute(deployment),
+                "deploymentExecutor must return a result"
+        );
+        Deployment saved = deploymentRepository.save(
+                deployment.withExecution(execution.status(), execution.logOutput())
+        );
         if (saved.status() == DeploymentStatus.SUCCESS) {
             eventPublisher.publish(saved);
         }
@@ -94,5 +136,13 @@ public class DeploymentService {
         if (projectAccessApi.isEmpty() || !projectAccessApi.get().isOwnedBy(projectId, ownerId)) {
             throw new InvalidProjectReferenceException(projectId);
         }
+    }
+
+    private void validatePreviousDeployment(UUID ownerId, UUID previousDeploymentId) {
+        if (previousDeploymentId == null) {
+            return;
+        }
+        deploymentRepository.findByIdAndOwnerId(previousDeploymentId, ownerId)
+                .orElseThrow(() -> new DeploymentNotFoundException(previousDeploymentId));
     }
 }

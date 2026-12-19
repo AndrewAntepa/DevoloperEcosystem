@@ -11,8 +11,12 @@ public record Deployment(
         UUID projectId,
         String version,
         DeploymentStatus status,
-        Instant deployedAt
+        Instant deployedAt,
+        String logOutput,
+        UUID previousDeploymentId
 ) {
+
+    private static final int MAX_LOG_OUTPUT_LENGTH = 100000;
 
     public Deployment {
         Objects.requireNonNull(id, "id must not be null");
@@ -26,6 +30,27 @@ public record Deployment(
         if (version.isEmpty() || version.length() > 100) {
             throw new IllegalArgumentException("version must be between 1 and 100 characters");
         }
+        if (logOutput != null) {
+            if (logOutput.isBlank()) {
+                logOutput = null;
+            } else if (logOutput.length() > MAX_LOG_OUTPUT_LENGTH) {
+                throw new IllegalArgumentException(
+                        "logOutput must not exceed " + MAX_LOG_OUTPUT_LENGTH + " characters"
+                );
+            }
+        }
+    }
+
+    public Deployment(
+            UUID id,
+            UUID ownerId,
+            UUID serverId,
+            UUID projectId,
+            String version,
+            DeploymentStatus status,
+            Instant deployedAt
+    ) {
+        this(id, ownerId, serverId, projectId, version, status, deployedAt, null, null);
     }
 
     public static Deployment create(
@@ -35,6 +60,18 @@ public record Deployment(
             String version,
             DeploymentStatus status
     ) {
+        return create(ownerId, serverId, projectId, version, status, null, null);
+    }
+
+    public static Deployment create(
+            UUID ownerId,
+            UUID serverId,
+            UUID projectId,
+            String version,
+            DeploymentStatus status,
+            String logOutput,
+            UUID previousDeploymentId
+    ) {
         return new Deployment(
                 UUID.randomUUID(),
                 ownerId,
@@ -42,7 +79,23 @@ public record Deployment(
                 projectId,
                 version,
                 status,
-                Instant.now()
+                Instant.now(),
+                logOutput,
+                previousDeploymentId
+        );
+    }
+
+    public Deployment withExecution(DeploymentStatus executedStatus, String executedLogOutput) {
+        return new Deployment(
+                id,
+                ownerId,
+                serverId,
+                projectId,
+                version,
+                executedStatus,
+                deployedAt,
+                executedLogOutput,
+                previousDeploymentId
         );
     }
 }

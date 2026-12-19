@@ -10,7 +10,9 @@ import static org.mockito.Mockito.never;
 import com.developerecosystem.devpulse.application.security.ApiKeyManager;
 import com.developerecosystem.devpulse.domain.error.ErrorEvent;
 import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
+import com.developerecosystem.devpulse.domain.error.ErrorGroup;
 import com.developerecosystem.devpulse.domain.error.ErrorLevel;
+import com.developerecosystem.devpulse.domain.error.ErrorStats;
 import com.developerecosystem.devpulse.domain.service.MonitoredService;
 import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
 import com.developerecosystem.shared.project.ProjectAccessApi;
@@ -179,6 +181,78 @@ class MonitoredServiceServiceTest {
 
         assertThat(monitoredServiceService.listErrors(OWNER_ID, SERVICE_ID))
                 .containsExactlyElementsOf(errors);
+    }
+
+    @Test
+    void listErrorsAppliesLevelAndTimeWindowFiltersForOwnedService() {
+        MonitoredService service = service("API");
+        Instant from = Instant.parse("2026-01-01T00:00:00Z");
+        Instant to = Instant.parse("2026-01-02T00:00:00Z");
+        List<ErrorEvent> errors = List.of(errorEvent());
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OWNER_ID))
+                .willReturn(Optional.of(service));
+        given(errorEventRepository.searchByServiceId(
+                SERVICE_ID,
+                ErrorLevel.ERROR,
+                from,
+                to,
+                1,
+                10
+        )).willReturn(errors);
+
+        assertThat(monitoredServiceService.listErrors(
+                OWNER_ID,
+                SERVICE_ID,
+                ErrorLevel.ERROR,
+                from,
+                to,
+                1,
+                10
+        )).containsExactlyElementsOf(errors);
+    }
+
+    @Test
+    void errorGroupsAndStatsRequireServiceOwnership() {
+        MonitoredService service = service("API");
+        List<ErrorGroup> groups = List.of(new ErrorGroup(
+                "fingerprint",
+                ErrorLevel.ERROR,
+                "Failure",
+                2,
+                CREATED_AT,
+                CREATED_AT
+        ));
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OWNER_ID))
+                .willReturn(Optional.of(service));
+        given(errorEventRepository.findErrorGroups(SERVICE_ID, null, null)).willReturn(groups);
+        given(errorEventRepository.countByLevel(SERVICE_ID, null, null))
+                .willReturn(java.util.Map.of(ErrorLevel.ERROR, 2L));
+        given(errorEventRepository.countDistinctFingerprints(SERVICE_ID, null, null))
+                .willReturn(1L);
+
+        assertThat(monitoredServiceService.listErrorGroups(OWNER_ID, SERVICE_ID, null, null))
+                .containsExactlyElementsOf(groups);
+        ErrorStats stats = monitoredServiceService.getErrorStats(OWNER_ID, SERVICE_ID, null, null);
+        assertThat(stats.totalErrors()).isEqualTo(2);
+        assertThat(stats.uniqueGroups()).isEqualTo(1);
+        assertThat(stats.countsByLevel()).containsEntry(ErrorLevel.ERROR, 2L);
+
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OTHER_OWNER_ID))
+                .willReturn(Optional.empty());
+        assertThatThrownBy(() -> monitoredServiceService.listErrorGroups(
+                OTHER_OWNER_ID,
+                SERVICE_ID,
+                null,
+                null
+        )).isInstanceOf(ServiceNotFoundException.class);
+        assertThatThrownBy(() -> monitoredServiceService.getErrorStats(
+                OTHER_OWNER_ID,
+                SERVICE_ID,
+                null,
+                null
+        )).isInstanceOf(ServiceNotFoundException.class);
+        then(errorEventRepository).should().findErrorGroups(SERVICE_ID, null, null);
+        then(errorEventRepository).should().countByLevel(SERVICE_ID, null, null);
     }
 
     @Test

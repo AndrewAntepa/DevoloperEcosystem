@@ -39,9 +39,33 @@ describe("DevPulsePage", () => {
               level: "ERROR",
               message: "Boom from test",
               stackTrace: null,
+              fingerprint: "a".repeat(64),
               occurredAt: "2026-12-12T00:00:00Z",
             },
           ]),
+        );
+      }
+      if (url === "/api/v1/devpulse/services/service-1/error-groups") {
+        return Promise.resolve(
+          jsonResponse([
+            {
+              fingerprint: "a".repeat(64),
+              level: "ERROR",
+              sampleMessage: "Grouped boom",
+              count: 2,
+              firstSeenAt: "2026-12-12T00:00:00Z",
+              lastSeenAt: "2026-12-13T00:00:00Z",
+            },
+          ]),
+        );
+      }
+      if (url === "/api/v1/devpulse/services/service-1/stats") {
+        return Promise.resolve(
+          jsonResponse({
+            countsByLevel: { ERROR: 2, WARN: 1 },
+            totalErrors: 3,
+            uniqueGroups: 1,
+          }),
         );
       }
       if (url === "/api/v1/devpulse/services" && method === "GET") {
@@ -67,6 +91,23 @@ describe("DevPulsePage", () => {
 
     expect(await screen.findByText("Production API")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ошибки" }));
+    expect(await screen.findByText("Boom from test")).toBeInTheDocument();
+    expect(await screen.findByText("ERROR: 2")).toBeInTheDocument();
+    expect(screen.getByText("WARN: 1")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Фильтр по уровню"), "ERROR");
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/v1/devpulse/services/service-1/errors?level=ERROR",
+        expect.any(Object),
+      ),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Группы" }));
+    expect(await screen.findByText("Grouped boom")).toBeInTheDocument();
+    expect(screen.getByText("2×")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "События" }));
     expect(await screen.findByText("Boom from test")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Ротировать ключ" }));

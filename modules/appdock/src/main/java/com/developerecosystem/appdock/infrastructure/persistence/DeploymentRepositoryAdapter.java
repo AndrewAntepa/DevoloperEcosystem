@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.developerecosystem.appdock.domain.deployment.Deployment;
 import com.developerecosystem.appdock.domain.deployment.DeploymentRepository;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +24,12 @@ public class DeploymentRepositoryAdapter implements DeploymentRepository {
     @Override
     public Deployment save(Deployment deployment) {
         return deploymentJpaRepository.save(DeploymentJpaEntity.fromDomain(deployment)).toDomain();
+    }
+
+    @Override
+    public Optional<Deployment> findByIdAndOwnerId(UUID id, UUID ownerId) {
+        return deploymentJpaRepository.findByIdAndOwnerId(id, ownerId)
+                .map(DeploymentJpaEntity::toDomain);
     }
 
     @Override
