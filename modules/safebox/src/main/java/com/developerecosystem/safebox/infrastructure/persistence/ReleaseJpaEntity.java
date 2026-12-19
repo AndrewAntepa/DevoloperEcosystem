@@ -30,8 +30,23 @@ public class ReleaseJpaEntity {
     @Column(name = "backup_id")
     private UUID backupId;
 
+    @Column(columnDefinition = "TEXT")
+    private String summary;
+
+    @Column(name = "new_features", columnDefinition = "TEXT")
+    private String newFeatures;
+
+    @Column(name = "bug_fixes", columnDefinition = "TEXT")
+    private String bugFixes;
+
+    @Column(name = "known_issues", columnDefinition = "TEXT")
+    private String knownIssues;
+
     @Column(name = "released_at", nullable = false)
     private Instant releasedAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     protected ReleaseJpaEntity() {
     }
@@ -43,7 +58,12 @@ public class ReleaseJpaEntity {
             UUID deploymentId,
             String version,
             UUID backupId,
-            Instant releasedAt
+            String summary,
+            String newFeatures,
+            String bugFixes,
+            String knownIssues,
+            Instant releasedAt,
+            Instant updatedAt
     ) {
         this.id = id;
         this.ownerId = ownerId;
@@ -51,7 +71,12 @@ public class ReleaseJpaEntity {
         this.deploymentId = deploymentId;
         this.version = version;
         this.backupId = backupId;
+        this.summary = summary;
+        this.newFeatures = newFeatures;
+        this.bugFixes = bugFixes;
+        this.knownIssues = knownIssues;
         this.releasedAt = releasedAt;
+        this.updatedAt = updatedAt;
     }
 
     static ReleaseJpaEntity fromDomain(Release release) {
@@ -62,7 +87,12 @@ public class ReleaseJpaEntity {
                 release.deploymentId(),
                 release.version(),
                 release.backupId(),
-                release.releasedAt()
+                release.summary(),
+                release.newFeatures(),
+                release.bugFixes(),
+                release.knownIssues(),
+                release.releasedAt(),
+                release.updatedAt()
         );
     }
 
@@ -74,7 +104,12 @@ public class ReleaseJpaEntity {
                 deploymentId,
                 version,
                 backupId,
-                releasedAt
+                summary,
+                newFeatures,
+                bugFixes,
+                knownIssues,
+                releasedAt,
+                updatedAt
         );
     }
 }

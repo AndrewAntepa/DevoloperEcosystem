@@ -38,6 +38,19 @@ export interface ProjectOverview {
   monitoring?: MonitoringSummary;
 }
 
+export type ProjectNoteType = "NOTE" | "DOC" | "ADR";
+
+export interface ProjectNote {
+  id: string;
+  ownerId: string;
+  projectId: string;
+  type: ProjectNoteType;
+  title: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MonitoredService {
   id: string;
   ownerId: string;
@@ -106,7 +119,12 @@ export interface Release {
   deploymentId: string | null;
   version: string;
   backupId: string | null;
+  summary: string | null;
+  newFeatures: string | null;
+  bugFixes: string | null;
+  knownIssues: string | null;
   releasedAt: string;
+  updatedAt: string;
 }
 
 export interface ProblemDetails {

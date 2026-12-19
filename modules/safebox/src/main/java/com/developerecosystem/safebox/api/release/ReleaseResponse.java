@@ -11,7 +11,12 @@ public record ReleaseResponse(
         UUID deploymentId,
         String version,
         UUID backupId,
-        Instant releasedAt
+        String summary,
+        String newFeatures,
+        String bugFixes,
+        String knownIssues,
+        Instant releasedAt,
+        Instant updatedAt
 ) {
 
     public static ReleaseResponse from(Release release) {
@@ -22,7 +27,12 @@ public record ReleaseResponse(
                 release.deploymentId(),
                 release.version(),
                 release.backupId(),
-                release.releasedAt()
+                release.summary(),
+                release.newFeatures(),
+                release.bugFixes(),
+                release.knownIssues(),
+                release.releasedAt(),
+                release.updatedAt()
         );
     }
 }

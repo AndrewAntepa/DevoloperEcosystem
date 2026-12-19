@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.developerecosystem.safebox.domain.release.Release;
 import com.developerecosystem.safebox.domain.release.ReleaseRepository;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
@@ -22,6 +23,12 @@ public class ReleaseRepositoryAdapter implements ReleaseRepository {
     @Override
     public Release save(Release release) {
         return releaseJpaRepository.save(ReleaseJpaEntity.fromDomain(release)).toDomain();
+    }
+
+    @Override
+    public Optional<Release> findByIdAndOwnerId(UUID id, UUID ownerId) {
+        return releaseJpaRepository.findByIdAndOwnerId(id, ownerId)
+                .map(ReleaseJpaEntity::toDomain);
     }
 
     @Override
