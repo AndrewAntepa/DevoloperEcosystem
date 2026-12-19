@@ -48,9 +48,10 @@ Base path: `/api/v1/appdock/deployments`
 `status` defaults to `SUCCESS` and accepts `PENDING`, `IN_PROGRESS`, `SUCCESS`,
 `FAILED`, `ROLLED_BACK`.
 
-After a successful save, the infrastructure adapter
-`SpringDeploymentEventPublisher` publishes `DeploymentCompletedEvent` through
-`ApplicationEventPublisher`.
+Only a deployment with status `SUCCESS` triggers the infrastructure adapter
+`SpringDeploymentEventPublisher`, which publishes `DeploymentCompletedEvent`
+through `ApplicationEventPublisher`. Failed, pending and rolled-back deployments
+do not produce a release.
 
 ## Database
 

@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -23,6 +24,7 @@ public class ReleaseService {
         this.releaseRepository = releaseRepository;
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<Release> registerFromDeployment(DeploymentCompletedEvent event) {
         Objects.requireNonNull(event, "event must not be null");
 

@@ -1,6 +1,8 @@
 package com.developerecosystem.safebox.infrastructure.event;
 
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 
 import com.developerecosystem.safebox.application.release.ReleaseService;
 import com.developerecosystem.shared.event.DeploymentCompletedEvent;
@@ -23,7 +25,27 @@ class DeploymentCompletedEventListenerTest {
 
     @Test
     void delegatesDeploymentEventToReleaseService() {
-        DeploymentCompletedEvent event = new DeploymentCompletedEvent(
+        DeploymentCompletedEvent event = event();
+
+        listener.onDeploymentCompleted(event);
+
+        then(releaseService).should().registerFromDeployment(event);
+    }
+
+    @Test
+    void swallowsReleaseRegistrationFailure() {
+        DeploymentCompletedEvent event = event();
+        willThrow(new IllegalStateException("database is unavailable"))
+                .given(releaseService).registerFromDeployment(event);
+
+        assertThatCode(() -> listener.onDeploymentCompleted(event))
+                .doesNotThrowAnyException();
+
+        then(releaseService).should().registerFromDeployment(event);
+    }
+
+    private static DeploymentCompletedEvent event() {
+        return new DeploymentCompletedEvent(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -31,9 +53,5 @@ class DeploymentCompletedEventListenerTest {
                 "1.4.0",
                 Instant.parse("2026-01-01T00:00:00Z")
         );
-
-        listener.onDeploymentCompleted(event);
-
-        then(releaseService).should().registerFromDeployment(event);
     }
 }

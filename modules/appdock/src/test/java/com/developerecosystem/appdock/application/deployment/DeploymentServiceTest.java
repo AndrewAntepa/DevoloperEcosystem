@@ -70,6 +70,25 @@ class DeploymentServiceTest {
     }
 
     @Test
+    void createDoesNotPublishEventForFailedDeployment() {
+        given(serverRepository.findByIdAndOwnerId(SERVER_ID, OWNER_ID))
+                .willReturn(Optional.of(server()));
+        given(deploymentRepository.save(any(Deployment.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+
+        Deployment deployment = deploymentService.create(
+                OWNER_ID,
+                SERVER_ID,
+                PROJECT_ID,
+                "1.4.0",
+                DeploymentStatus.FAILED
+        );
+
+        assertThat(deployment.status()).isEqualTo(DeploymentStatus.FAILED);
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
     void createRejectsServerOwnedByAnotherUserAndDoesNotPublish() {
         given(serverRepository.findByIdAndOwnerId(SERVER_ID, OTHER_OWNER_ID))
                 .willReturn(Optional.empty());

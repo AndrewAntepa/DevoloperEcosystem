@@ -41,9 +41,12 @@ so a repeated event does not create a duplicate release.
 ## AppDock integration
 
 `DeploymentCompletedEventListener` in the infrastructure layer consumes
-`com.developerecosystem.shared.event.DeploymentCompletedEvent` and calls
-`ReleaseService.registerFromDeployment`. The release stores the event owner,
-project, deployment id, version and completion time.
+`com.developerecosystem.shared.event.DeploymentCompletedEvent` via
+`@TransactionalEventListener(phase = AFTER_COMMIT)`. Release registration runs
+in `REQUIRES_NEW`, so a rolled-back deployment transaction cannot create a
+release, and listener failures are logged without failing the deployment. The
+release stores the event owner, project, deployment id, version and completion
+time.
 
 ## Database
 
