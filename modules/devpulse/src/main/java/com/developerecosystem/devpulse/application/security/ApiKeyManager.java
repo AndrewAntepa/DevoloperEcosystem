@@ -26,6 +26,15 @@ public class ApiKeyManager {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    public boolean matches(String apiKey, String storedHash) {
+        if (apiKey == null || storedHash == null) {
+            return false;
+        }
+        byte[] expected = hash(apiKey).getBytes(StandardCharsets.UTF_8);
+        byte[] actual = storedHash.getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(expected, actual);
+    }
+
     public String hash(String apiKey) {
         Objects.requireNonNull(apiKey, "apiKey must not be null");
 

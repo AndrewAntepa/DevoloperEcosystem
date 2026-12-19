@@ -38,4 +38,15 @@ class ApiKeyManagerTest {
         assertThat(first).hasSize(64).isEqualTo(second);
         assertThat(other).isNotEqualTo(first);
     }
+
+    @Test
+    void comparesApiKeyAgainstStoredHashInConstantTime() {
+        String key = "plain-api-key";
+        String storedHash = apiKeyManager.hash(key);
+
+        assertThat(apiKeyManager.matches(key, storedHash)).isTrue();
+        assertThat(apiKeyManager.matches("another-key", storedHash)).isFalse();
+        assertThat(apiKeyManager.matches(null, storedHash)).isFalse();
+        assertThat(apiKeyManager.matches(key, null)).isFalse();
+    }
 }

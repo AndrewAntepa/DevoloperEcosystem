@@ -11,6 +11,8 @@ always scoped to the current user's `owner_id`.
 |---|---|---|
 | `POST` | `/` | Creates a service and returns its API key once |
 | `GET` | `/` | Lists the current user's services; optional `?projectId=` filter |
+| `POST` | `/{id}/rotate-key` | Replaces the service API key and returns the new key once |
+| `POST` | `/{id}/revoke-key` | Revokes the service API key immediately (`204 No Content`) |
 | `GET` | `/{id}/errors` | Returns the latest 100 errors of an owned service |
 
 ### Create service
@@ -23,7 +25,9 @@ always scoped to the current user's `owner_id`.
 ```
 
 `projectId` is optional and is a logical reference to a DevVault project; there
-is no database foreign key between modules.
+is no database foreign key between modules. If supplied, ownership is checked via
+`com.developerecosystem.shared.project.ProjectAccessApi`; a missing or foreign
+project returns `404 Not Found`.
 
 Response: `201 Created`
 
@@ -38,7 +42,12 @@ Response: `201 Created`
 }
 ```
 
-Only the SHA-256 hash of the API key is persisted.
+Only the SHA-256 hash of the API key is persisted. Keys are generated with
+`SecureRandom`, and hash comparison uses `MessageDigest.isEqual` (constant-time).
+`rotate-key` invalidates the previous key and returns the new plain key once;
+`revoke-key` replaces the stored hash with an unissued random key so the old key
+is rejected immediately. Both endpoints verify service ownership and return `404`
+for a foreign service.
 
 ## Error ingestion API
 
@@ -57,9 +66,10 @@ plain API key in the `X-API-Key` header.
 ```
 
 `level` is one of `DEBUG`, `INFO`, `WARN`, `ERROR`, `CRITICAL`, `FATAL`.
-`occurredAt` is optional and defaults to the current time. Response:
-`201 Created` with the stored error event. Invalid or missing API keys return
-`401 Unauthorized`.
+`occurredAt` is optional and defaults to the current time. `message` is limited
+to 1000 characters and `stackTrace` to 10000 characters (`400 Bad Request` when
+exceeded). Response: `201 Created` with the stored error event. Invalid, revoked
+or missing API keys return `401 Unauthorized`.
 
 ## Public module contract
 
@@ -68,15 +78,20 @@ monitoring totals for future DevVault integration:
 
 ```java
 MonitoringSummary getSummary(UUID projectId);
+MonitoringSummary getSummary(UUID ownerId, UUID projectId);
 
 record MonitoringSummary(UUID projectId, long serviceCount, long errorCount) {
 }
 ```
 
+DevVault calls the owner-scoped overload; legacy one-argument calls remain for
+compatibility. This prevents services referencing a foreign logical `projectId`
+from leaking into another user's overview aggregates.
+
 ## Caching
 
-`MonitoringSummaryService.getSummary` is cached under `monitoringSummary` with
-`projectId` as the key. The Redis cache TTL is 60 seconds. The cache is evicted
+`MonitoringSummaryService.getSummary(ownerId, projectId)` is cached under
+`monitoringSummary` with `ownerId:projectId` as the key. The Redis cache TTL is 60 seconds. The cache is evicted
 when a service is created and when a new error is ingested, if the service has a
 `projectId`.
 

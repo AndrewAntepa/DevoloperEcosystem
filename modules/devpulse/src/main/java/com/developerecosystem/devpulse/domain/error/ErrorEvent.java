@@ -28,6 +28,9 @@ public record ErrorEvent(
             throw new IllegalArgumentException("message must not exceed 1000 characters");
         }
         stackTrace = normalizeNullable(stackTrace);
+        if (stackTrace != null && stackTrace.length() > 10000) {
+            throw new IllegalArgumentException("stackTrace must not exceed 10000 characters");
+        }
     }
 
     public static ErrorEvent create(

@@ -4,9 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.developerecosystem.core.domain.user.Role;
 import com.developerecosystem.core.domain.user.User;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Date;
 import java.util.UUID;
+import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 
 class JwtTokenProviderTest {
@@ -31,6 +36,18 @@ class JwtTokenProviderTest {
     }
 
     @Test
+    void issuesTokenSignedWithHs256() {
+        String token = tokenProvider.issue(user()).token();
+
+        io.jsonwebtoken.Jws<io.jsonwebtoken.Claims> parsed = Jwts.parser()
+                .verifyWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)))
+                .build()
+                .parseSignedClaims(token);
+
+        assertThat(parsed.getHeader().getAlgorithm()).isEqualTo("HS256");
+    }
+
+    @Test
     void returnsExpirationInSeconds() {
         long expiresInSeconds = tokenProvider.issue(user()).expiresInSeconds();
 
@@ -49,6 +66,23 @@ class JwtTokenProviderTest {
         );
 
         assertThat(tokenProvider.parse(otherProvider.issue(user()).token())).isEmpty();
+    }
+
+    @Test
+    void rejectsExpiredToken() {
+        User user = user();
+        SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+        Instant now = Instant.now();
+        String expired = Jwts.builder()
+                .subject(user.id().toString())
+                .claim("email", user.email())
+                .claim("role", user.role().name())
+                .issuedAt(Date.from(now.minus(Duration.ofHours(2))))
+                .expiration(Date.from(now.minus(Duration.ofHours(1))))
+                .signWith(key, Jwts.SIG.HS256)
+                .compact();
+
+        assertThat(tokenProvider.parse(expired)).isEmpty();
     }
 
     private static User user() {

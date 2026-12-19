@@ -73,7 +73,10 @@ DevPulse module is available, its monitoring summary.
 
 DevVault depends only on the public `com.developerecosystem.devpulse.api`
 package and injects `Optional<MonitoringSummaryApi>`. Without a DevPulse bean the
-`monitoring` field is omitted.
+`monitoring` field is omitted. DevVault implements
+`com.developerecosystem.shared.project.ProjectAccessApi` so other modules can
+verify that a logical `projectId` belongs to the current user without accessing
+DevVault internals.
 
 ## Database
 

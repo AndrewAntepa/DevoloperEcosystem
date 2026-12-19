@@ -37,7 +37,7 @@ class ProjectOverviewServiceTest {
         Project project = project();
         MonitoringSummary summary = new MonitoringSummary(PROJECT_ID, 2, 5);
         given(projectService.get(OWNER_ID, PROJECT_ID)).willReturn(project);
-        given(monitoringSummaryApi.getSummary(PROJECT_ID)).willReturn(summary);
+        given(monitoringSummaryApi.getSummary(OWNER_ID, PROJECT_ID)).willReturn(summary);
 
         ProjectOverview overview = service.getOverview(OWNER_ID, PROJECT_ID);
 

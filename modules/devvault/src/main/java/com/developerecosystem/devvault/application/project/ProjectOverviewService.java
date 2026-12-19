@@ -29,7 +29,7 @@ public class ProjectOverviewService {
     public ProjectOverview getOverview(UUID ownerId, UUID projectId) {
         Project project = projectService.get(ownerId, projectId);
         MonitoringSummary monitoring = monitoringSummaryApi
-                .map(api -> api.getSummary(projectId))
+                .map(api -> api.getSummary(ownerId, projectId))
                 .orElse(null);
 
         return new ProjectOverview(project, monitoring);

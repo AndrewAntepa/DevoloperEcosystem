@@ -14,13 +14,14 @@ import com.developerecosystem.appdock.domain.deployment.DeploymentStatus;
 import com.developerecosystem.appdock.domain.server.Environment;
 import com.developerecosystem.appdock.domain.server.Server;
 import com.developerecosystem.appdock.domain.server.ServerRepository;
+import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -41,13 +42,26 @@ class DeploymentServiceTest {
     @Mock
     private DeploymentEventPublisher eventPublisher;
 
-    @InjectMocks
+    @Mock
+    private ProjectAccessApi projectAccessApi;
+
     private DeploymentService deploymentService;
+
+    @BeforeEach
+    void setUp() {
+        deploymentService = new DeploymentService(
+                deploymentRepository,
+                serverRepository,
+                eventPublisher,
+                Optional.of(projectAccessApi)
+        );
+    }
 
     @Test
     void createValidatesServerOwnershipAndPublishesEvent() {
         given(serverRepository.findByIdAndOwnerId(SERVER_ID, OWNER_ID))
                 .willReturn(Optional.of(server()));
+        given(projectAccessApi.isOwnedBy(PROJECT_ID, OWNER_ID)).willReturn(true);
         given(deploymentRepository.save(any(Deployment.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -73,6 +87,7 @@ class DeploymentServiceTest {
     void createDoesNotPublishEventForFailedDeployment() {
         given(serverRepository.findByIdAndOwnerId(SERVER_ID, OWNER_ID))
                 .willReturn(Optional.of(server()));
+        given(projectAccessApi.isOwnedBy(PROJECT_ID, OWNER_ID)).willReturn(true);
         given(deploymentRepository.save(any(Deployment.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -85,6 +100,24 @@ class DeploymentServiceTest {
         );
 
         assertThat(deployment.status()).isEqualTo(DeploymentStatus.FAILED);
+        then(eventPublisher).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void createRejectsProjectOwnedByAnotherUser() {
+        given(serverRepository.findByIdAndOwnerId(SERVER_ID, OWNER_ID))
+                .willReturn(Optional.of(server()));
+        given(projectAccessApi.isOwnedBy(PROJECT_ID, OWNER_ID)).willReturn(false);
+
+        assertThatThrownBy(() -> deploymentService.create(
+                OWNER_ID,
+                SERVER_ID,
+                PROJECT_ID,
+                "1.4.0",
+                DeploymentStatus.SUCCESS
+        )).isInstanceOf(InvalidProjectReferenceException.class);
+
+        then(deploymentRepository).should(never()).save(any());
         then(eventPublisher).shouldHaveNoInteractions();
     }
 

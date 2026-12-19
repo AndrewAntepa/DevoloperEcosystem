@@ -38,8 +38,25 @@ public class MonitoringSummaryService implements MonitoringSummaryApi {
     )
     public MonitoringSummary getSummary(UUID projectId) {
         Objects.requireNonNull(projectId, "projectId must not be null");
+        return summarize(projectId, serviceRepository.findAllByProjectId(projectId));
+    }
 
-        List<MonitoredService> services = serviceRepository.findAllByProjectId(projectId);
+    @Override
+    @Cacheable(
+            cacheNames = "monitoringSummary",
+            key = "#ownerId + ':' + #projectId",
+            condition = "#ownerId != null && #projectId != null"
+    )
+    public MonitoringSummary getSummary(UUID ownerId, UUID projectId) {
+        Objects.requireNonNull(ownerId, "ownerId must not be null");
+        Objects.requireNonNull(projectId, "projectId must not be null");
+        return summarize(
+                projectId,
+                serviceRepository.findAllByOwnerIdAndProjectId(ownerId, projectId)
+        );
+    }
+
+    private MonitoringSummary summarize(UUID projectId, List<MonitoredService> services) {
         long errorCount = services.isEmpty()
                 ? 0
                 : errorEventRepository.countByServiceIdIn(

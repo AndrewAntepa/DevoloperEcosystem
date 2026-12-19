@@ -10,6 +10,14 @@ public interface MonitoringSummaryApi {
 
     MonitoringSummary getSummary(UUID projectId);
 
+    /**
+     * Owner-scoped summary used by cross-module callers to prevent leaking
+     * aggregate data attached to a foreign logical project reference.
+     */
+    default MonitoringSummary getSummary(UUID ownerId, UUID projectId) {
+        return getSummary(projectId);
+    }
+
     record MonitoringSummary(
             UUID projectId,
             long serviceCount,

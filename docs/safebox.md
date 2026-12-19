@@ -23,7 +23,9 @@ scoped to the current user's `owner_id`.
 }
 ```
 
-`projectId` is optional and is a logical reference to DevVault (no database FK).
+`projectId` is optional and is a logical reference to DevVault (no database FK);
+if supplied, it must belong to the current user or the request returns `404 Not
+Found`. Backups and releases lists are always filtered by the JWT owner.
 Response: `201 Created`.
 
 ## Releases API

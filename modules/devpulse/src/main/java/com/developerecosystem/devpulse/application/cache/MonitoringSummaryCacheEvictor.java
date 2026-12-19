@@ -11,10 +11,10 @@ public class MonitoringSummaryCacheEvictor {
 
     @CacheEvict(
             cacheNames = "monitoringSummary",
-            key = "#projectId",
+            key = "#ownerId + ':' + #projectId",
             condition = "#projectId != null"
     )
-    public void evict(UUID projectId) {
+    public void evict(UUID ownerId, UUID projectId) {
         // Cache eviction is handled by the Spring Cache interceptor.
     }
 }

@@ -51,6 +51,31 @@ Authorization: Bearer <jwt>
 
 Response: `200 OK` with the same profile shape as registration.
 
+### Roles and authorization
+
+Registration always creates a `USER`. All business endpoints are owner-scoped and
+require a valid Bearer JWT; foreign resources return `404 Not Found` rather than
+leaking their existence. There are no `ADMIN`-only endpoints yet; the read-only
+module registry is intentionally available to any authenticated user (including
+`USER`) so the UI can render enabled modules. Future administrative endpoints must
+declare `@PreAuthorize("hasRole('ADMIN')")`; method security is enabled.
+
+### JWT and production secrets
+
+Tokens are signed and verified with `HS256` only. Signature, expiration, issuer
+time and required claims are validated; expired, forged or malformed tokens are
+rejected with `401`. `core.jwt.secret` must be at least 32 bytes. When the `prod`
+profile is active, startup fails with a clear error if the secret is blank, too
+short, contains `change-me` or equals the development default; production must
+set `JWT_SECRET` to a unique secret.
+
+### Errors and HTTP limits
+
+All errors use RFC 7807 `ProblemDetail` without stack traces, SQL or internal
+class names. Unhandled failures return a generic `500` body and are logged only
+server-side. Request limits are configured in `application.yml`: 16 KB max header
+size, 1 MB Tomcat form post size, 2 MB swallow size and 10 MB multipart limits.
+
 ## Module registry
 
 `GET /api/v1/core/modules` requires a JWT and returns the enabled state of the
@@ -85,3 +110,7 @@ The values come from `ecosystem.modules.<name>.enabled` in `application.yml`
 | `core.jwt.expiration` | `JWT_EXPIRATION` | `1h` |
 
 The `test` profile uses in-memory H2 in PostgreSQL compatibility mode, so `mvn test` does not require Docker.
+
+`docker-compose.yml` binds PostgreSQL and Redis ports to `127.0.0.1` by default.
+For production, override `POSTGRES_PASSWORD`, `JWT_SECRET` and any port mappings
+in a separate compose override, and run with `SPRING_PROFILES_ACTIVE=prod`.

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 
 import com.developerecosystem.devpulse.application.security.ApiKeyManager;
 import com.developerecosystem.devpulse.domain.error.ErrorEvent;
@@ -12,13 +13,14 @@ import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
 import com.developerecosystem.devpulse.domain.error.ErrorLevel;
 import com.developerecosystem.devpulse.domain.service.MonitoredService;
 import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
+import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -40,11 +42,24 @@ class MonitoredServiceServiceTest {
     @Mock
     private ApiKeyManager apiKeyManager;
 
-    @InjectMocks
+    @Mock
+    private ProjectAccessApi projectAccessApi;
+
     private MonitoredServiceService monitoredServiceService;
+
+    @BeforeEach
+    void setUp() {
+        monitoredServiceService = new MonitoredServiceService(
+                serviceRepository,
+                errorEventRepository,
+                apiKeyManager,
+                Optional.of(projectAccessApi)
+        );
+    }
 
     @Test
     void createServiceStoresHashAndReturnsPlainApiKeyOnce() {
+        given(projectAccessApi.isOwnedBy(PROJECT_ID, OWNER_ID)).willReturn(true);
         given(apiKeyManager.generate()).willReturn("plain-api-key");
         given(apiKeyManager.hash("plain-api-key")).willReturn("api-key-hash");
         given(serviceRepository.save(any(MonitoredService.class)))
@@ -63,6 +78,75 @@ class MonitoredServiceServiceTest {
         assertThat(created.service().name()).isEqualTo("Production API");
         assertThat(created.service().apiKeyHash()).isEqualTo("api-key-hash");
         assertThat(created.service().apiKeyHash()).isNotEqualTo(created.apiKey());
+    }
+
+    @Test
+    void createServiceRejectsProjectOwnedByAnotherUser() {
+        given(projectAccessApi.isOwnedBy(PROJECT_ID, OWNER_ID)).willReturn(false);
+
+        assertThatThrownBy(() -> monitoredServiceService.createService(
+                OWNER_ID,
+                PROJECT_ID,
+                "Production API"
+        )).isInstanceOf(InvalidProjectReferenceException.class);
+
+        then(serviceRepository).should(never()).save(any());
+    }
+
+    @Test
+    void rotateKeyReplacesHashAndReturnsNewKey() {
+        MonitoredService existing = service("API");
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OWNER_ID))
+                .willReturn(Optional.of(existing));
+        given(apiKeyManager.generate()).willReturn("new-plain-key");
+        given(apiKeyManager.hash("new-plain-key")).willReturn("new-hash");
+        given(serviceRepository.save(any(MonitoredService.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+
+        CreatedService rotated = monitoredServiceService.rotateKey(OWNER_ID, SERVICE_ID);
+
+        assertThat(rotated.apiKey()).isEqualTo("new-plain-key");
+        assertThat(rotated.service().apiKeyHash()).isEqualTo("new-hash");
+        assertThat(rotated.service().id()).isEqualTo(SERVICE_ID);
+    }
+
+    @Test
+    void revokeKeyReplacesHashWithUnrevealedKey() {
+        MonitoredService existing = service("API");
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OWNER_ID))
+                .willReturn(Optional.of(existing));
+        given(apiKeyManager.generate()).willReturn("unrevealed-key");
+        given(apiKeyManager.hash("unrevealed-key")).willReturn("revoked-hash");
+        given(serviceRepository.save(any(MonitoredService.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+
+        monitoredServiceService.revokeKey(OWNER_ID, SERVICE_ID);
+
+        then(serviceRepository).should().save(
+                org.mockito.ArgumentMatchers.argThat(saved -> "revoked-hash".equals(saved.apiKeyHash()))
+        );
+    }
+
+    @Test
+    void rotateKeyRejectsForeignService() {
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OTHER_OWNER_ID))
+                .willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> monitoredServiceService.rotateKey(OTHER_OWNER_ID, SERVICE_ID))
+                .isInstanceOf(ServiceNotFoundException.class);
+
+        then(serviceRepository).should(never()).save(any());
+    }
+
+    @Test
+    void revokeKeyRejectsForeignService() {
+        given(serviceRepository.findByIdAndOwnerId(SERVICE_ID, OTHER_OWNER_ID))
+                .willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> monitoredServiceService.revokeKey(OTHER_OWNER_ID, SERVICE_ID))
+                .isInstanceOf(ServiceNotFoundException.class);
+
+        then(serviceRepository).should(never()).save(any());
     }
 
     @Test

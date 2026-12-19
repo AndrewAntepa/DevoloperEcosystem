@@ -54,6 +54,7 @@ class ErrorIngestionServiceTest {
     @Test
     void ingestValidatesApiKeyChecksRateLimitAndStoresEvent() {
         given(apiKeyManager.hash(API_KEY)).willReturn(API_KEY_HASH);
+        given(apiKeyManager.matches(API_KEY, API_KEY_HASH)).willReturn(true);
         given(serviceRepository.findByApiKeyHash(API_KEY_HASH))
                 .willReturn(Optional.of(service(PROJECT_ID)));
         given(errorEventRepository.save(any(ErrorEvent.class)))
@@ -73,12 +74,13 @@ class ErrorIngestionServiceTest {
         assertThat(event.stackTrace()).isEqualTo("stack trace");
         assertThat(event.occurredAt()).isEqualTo(OCCURRED_AT);
         then(rateLimiter).should().checkAllowed(SERVICE_ID);
-        then(cacheEvictor).should().evict(PROJECT_ID);
+        then(cacheEvictor).should().evict(OWNER_ID, PROJECT_ID);
     }
 
     @Test
     void ingestUsesCurrentTimeWhenOccurredAtIsMissing() {
         given(apiKeyManager.hash(API_KEY)).willReturn(API_KEY_HASH);
+        given(apiKeyManager.matches(API_KEY, API_KEY_HASH)).willReturn(true);
         given(serviceRepository.findByApiKeyHash(API_KEY_HASH))
                 .willReturn(Optional.of(service(PROJECT_ID)));
         given(errorEventRepository.save(any(ErrorEvent.class)))
@@ -99,6 +101,7 @@ class ErrorIngestionServiceTest {
     @Test
     void ingestDoesNotEvictSummaryWhenServiceHasNoProject() {
         given(apiKeyManager.hash(API_KEY)).willReturn(API_KEY_HASH);
+        given(apiKeyManager.matches(API_KEY, API_KEY_HASH)).willReturn(true);
         given(serviceRepository.findByApiKeyHash(API_KEY_HASH))
                 .willReturn(Optional.of(service(null)));
         given(errorEventRepository.save(any(ErrorEvent.class)))
@@ -119,6 +122,7 @@ class ErrorIngestionServiceTest {
     @Test
     void ingestRejectsRequestsAboveRateLimitBeforeStoringEvent() {
         given(apiKeyManager.hash(API_KEY)).willReturn(API_KEY_HASH);
+        given(apiKeyManager.matches(API_KEY, API_KEY_HASH)).willReturn(true);
         given(serviceRepository.findByApiKeyHash(API_KEY_HASH))
                 .willReturn(Optional.of(service(PROJECT_ID)));
         willThrow(new IngestRateLimitExceededException(2))
@@ -152,6 +156,25 @@ class ErrorIngestionServiceTest {
         then(rateLimiter).shouldHaveNoInteractions();
         then(errorEventRepository).shouldHaveNoInteractions();
         then(cacheEvictor).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void ingestRejectsMismatchedHashFromConstantTimeComparison() {
+        given(apiKeyManager.hash(API_KEY)).willReturn(API_KEY_HASH);
+        given(serviceRepository.findByApiKeyHash(API_KEY_HASH))
+                .willReturn(Optional.of(service(PROJECT_ID)));
+        given(apiKeyManager.matches(API_KEY, API_KEY_HASH)).willReturn(false);
+
+        assertThatThrownBy(() -> errorIngestionService.ingest(
+                API_KEY,
+                ErrorLevel.ERROR,
+                "Failure",
+                null,
+                OCCURRED_AT
+        )).isInstanceOf(InvalidApiKeyException.class);
+
+        then(rateLimiter).shouldHaveNoInteractions();
+        then(errorEventRepository).shouldHaveNoInteractions();
     }
 
     @Test
