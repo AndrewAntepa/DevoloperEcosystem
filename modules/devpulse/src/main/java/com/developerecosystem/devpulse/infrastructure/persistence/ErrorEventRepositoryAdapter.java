@@ -31,10 +31,21 @@ public class ErrorEventRepositoryAdapter implements ErrorEventRepository {
         if (limit <= 0) {
             throw new IllegalArgumentException("limit must be positive");
         }
+        return findLatestByServiceId(serviceId, 0, limit);
+    }
+
+    @Override
+    public List<ErrorEvent> findLatestByServiceId(UUID serviceId, int page, int size) {
+        if (page < 0) {
+            throw new IllegalArgumentException("page must not be negative");
+        }
+        if (size <= 0) {
+            throw new IllegalArgumentException("size must be positive");
+        }
 
         PageRequest pageRequest = PageRequest.of(
-                0,
-                limit,
+                page,
+                size,
                 Sort.by(Sort.Direction.DESC, "occurredAt")
         );
         return errorEventJpaRepository.findAllByServiceId(serviceId, pageRequest).stream()

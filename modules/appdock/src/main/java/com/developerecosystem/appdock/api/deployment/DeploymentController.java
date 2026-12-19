@@ -48,9 +48,12 @@ public class DeploymentController {
     public List<DeploymentResponse> list(
             Authentication authentication,
             @RequestParam(required = false) UUID projectId,
-            @RequestParam(required = false) UUID serverId
+            @RequestParam(required = false) UUID serverId,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "20") Integer size
     ) {
-        return deploymentService.list(currentUserId(authentication), projectId, serverId).stream()
+        return deploymentService
+                .list(currentUserId(authentication), projectId, serverId, page, size).stream()
                 .map(DeploymentResponse::from)
                 .toList();
     }

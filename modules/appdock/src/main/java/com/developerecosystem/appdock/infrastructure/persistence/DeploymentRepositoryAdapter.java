@@ -6,6 +6,8 @@ import com.developerecosystem.appdock.domain.deployment.Deployment;
 import com.developerecosystem.appdock.domain.deployment.DeploymentRepository;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -44,6 +46,51 @@ public class DeploymentRepositoryAdapter implements DeploymentRepository {
                     );
         }
 
+        return toDomain(entities);
+    }
+
+    @Override
+    public List<Deployment> findAll(
+            UUID ownerId,
+            UUID projectId,
+            UUID serverId,
+            int page,
+            int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size);
+        List<DeploymentJpaEntity> entities;
+
+        if (projectId == null && serverId == null) {
+            entities = deploymentJpaRepository
+                    .findAllByOwnerIdOrderByDeployedAtDesc(ownerId, pageable);
+        } else if (projectId != null && serverId == null) {
+            entities = deploymentJpaRepository
+                    .findAllByOwnerIdAndProjectIdOrderByDeployedAtDesc(
+                            ownerId,
+                            projectId,
+                            pageable
+                    );
+        } else if (projectId == null) {
+            entities = deploymentJpaRepository
+                    .findAllByOwnerIdAndServerIdOrderByDeployedAtDesc(
+                            ownerId,
+                            serverId,
+                            pageable
+                    );
+        } else {
+            entities = deploymentJpaRepository
+                    .findAllByOwnerIdAndProjectIdAndServerIdOrderByDeployedAtDesc(
+                            ownerId,
+                            projectId,
+                            serverId,
+                            pageable
+                    );
+        }
+
+        return toDomain(entities);
+    }
+
+    private static List<Deployment> toDomain(List<DeploymentJpaEntity> entities) {
         return entities.stream()
                 .map(DeploymentJpaEntity::toDomain)
                 .toList();

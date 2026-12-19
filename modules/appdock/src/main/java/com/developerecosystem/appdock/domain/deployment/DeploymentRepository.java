@@ -8,4 +8,6 @@ public interface DeploymentRepository {
     Deployment save(Deployment deployment);
 
     List<Deployment> findAll(UUID ownerId, UUID projectId, UUID serverId);
+
+    List<Deployment> findAll(UUID ownerId, UUID projectId, UUID serverId, int page, int size);
 }

@@ -42,6 +42,7 @@ public class AuthService {
         return userRepository.save(user);
     }
 
+    @Transactional(readOnly = true)
     public TokenIssuer.IssuedToken login(String email, String rawPassword) {
         User user = userRepository.findByEmail(normalizeEmail(email))
                 .orElseThrow(InvalidCredentialsException::new);

@@ -78,9 +78,12 @@ public class MonitoredServiceController {
     @GetMapping("/{serviceId}/errors")
     public List<ErrorEventResponse> errors(
             Authentication authentication,
-            @PathVariable UUID serviceId
+            @PathVariable UUID serviceId,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "20") Integer size
     ) {
-        return monitoredServiceService.listErrors(currentUserId(authentication), serviceId).stream()
+        return monitoredServiceService
+                .listErrors(currentUserId(authentication), serviceId, page, size).stream()
                 .map(ErrorEventResponse::from)
                 .toList();
     }

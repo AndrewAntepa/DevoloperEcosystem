@@ -69,6 +69,15 @@ profile is active, startup fails with a clear error if the secret is blank, too
 short, contains `change-me` or equals the development default; production must
 set `JWT_SECRET` to a unique secret.
 
+### PostgreSQL, migrations and connection pool
+
+Each module owns its Flyway history in its schema (`core`, `devvault`,
+`devpulse`, `appdock`, `safebox`). Existing migrations are never edited;
+index additions are delivered as per-module `V2__add_indexes.sql` migrations.
+HikariCP defaults are explicit in `application.yml`: `maximum-pool-size=10`,
+`minimum-idle=2`, `connection-timeout=30s`, `idle-timeout=10m`,
+`max-lifetime=30m` (overridable via `DB_POOL_MAX_SIZE`/`DB_POOL_MIN_IDLE`).
+
 ### Errors and HTTP limits
 
 All errors use RFC 7807 `ProblemDetail` without stack traces, SQL or internal

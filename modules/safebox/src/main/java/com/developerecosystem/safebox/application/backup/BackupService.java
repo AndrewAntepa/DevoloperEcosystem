@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import com.developerecosystem.safebox.domain.backup.Backup;
 import com.developerecosystem.safebox.domain.backup.BackupRepository;
+import com.developerecosystem.shared.pagination.PageQuery;
 import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +51,24 @@ public class BackupService {
             return backupRepository.findAllByOwnerId(ownerId);
         }
         return backupRepository.findAllByOwnerIdAndProjectId(ownerId, projectId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Backup> list(UUID ownerId, UUID projectId, Integer page, Integer size) {
+        PageQuery pageQuery = PageQuery.of(page, size);
+        if (projectId == null) {
+            return backupRepository.findAllByOwnerId(
+                    ownerId,
+                    pageQuery.page(),
+                    pageQuery.size()
+            );
+        }
+        return backupRepository.findAllByOwnerIdAndProjectId(
+                ownerId,
+                projectId,
+                pageQuery.page(),
+                pageQuery.size()
+        );
     }
 
     private void validateProjectReference(UUID ownerId, UUID projectId) {
