@@ -122,7 +122,7 @@ client.reportError(ErrorLevel.ERROR, "Database unavailable", stackTrace);
 - Spring Data JPA + PostgreSQL
 - Spring Cache + Redis
 - Flyway
-- H2 (только тесты)
+- H2 (тесты и локальный режим)
 - springdoc-openapi / Swagger UI
 - Vite + React + TypeScript
 - JUnit 5, Mockito, ArchUnit
@@ -137,14 +137,31 @@ client.reportError(ErrorLevel.ERROR, "Database unavailable", stackTrace);
 - Node.js 22.12+ (рекомендуется 24) и npm
 - Docker с Docker Compose
 
-### 1. Инфраструктура
+### 1. Весь стек в Docker
 
 ```bash
-docker compose up -d
+docker compose up --build -d
 ```
 
-Поднимаются PostgreSQL 17 и Redis 7. Приложение использует PostgreSQL для данных,
-а Redis — для кэша мониторинга и rate limiting.
+Поднимаются backend, frontend, PostgreSQL 17 и Redis 7:
+
+- UI: http://localhost:3000
+- backend API: http://localhost:8080
+- Swagger UI: http://localhost:8080/swagger-ui.html
+
+Frontend-контейнер (nginx) раздаёт SPA и проксирует `/api/` на backend.
+
+Остановить стек:
+
+```bash
+docker compose down
+```
+
+### 2. Инфраструктура для локальной разработки
+
+```bash
+docker compose up -d postgres redis
+```
 
 Параметры по умолчанию совпадают с `application.yml`:
 
@@ -153,7 +170,7 @@ docker compose up -d
 - пароль: `devecosystem`
 - порт: `5432`
 
-### 2. Тесты
+### 3. Тесты
 
 ```bash
 mvn clean test
@@ -161,16 +178,18 @@ mvn clean test
 
 Тестам не нужен Docker: используется профиль `test` и H2 в режиме PostgreSQL.
 
-### 3. Приложение
+### 4. Backend
 
 ```bash
 mvn clean package
 java -jar app/target/app-0.1.0-SNAPSHOT.jar
 ```
 
-Приложение будет доступно на `http://localhost:8080`.
+Приложение будет доступно на `http://localhost:8080`. Для default-профиля нужны
+PostgreSQL и Redis; для автономного режима используйте `application-local.yml`
+или установщик для Windows ниже.
 
-### 4. Frontend
+### 5. Frontend
 
 ```bash
 cd frontend
@@ -194,6 +213,26 @@ npm run build
 ```
 
 `npm run build` выполняет `tsc --noEmit` и production-сборку Vite.
+
+### 6. Windows: локальная установка без Docker
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/install-windows.ps1
+```
+
+Скрипт собирает frontend и backend, упаковывает `frontend/dist` в статику
+`app`, устанавливает приложение в `%LOCALAPPDATA%\DeveloperEcosystem` и создаёт
+ярлыки `Developer Ecosystem.lnk` на Рабочем столе и в меню Пуск.
+
+Запуск через ярлык использует профиль `local`:
+
+- H2 file database: `%USERPROFILE%\.developer-ecosystem\data`
+- `spring.cache.type=simple`
+- Redis и его автоконфигурация отключены
+
+Приложение открывается на `http://localhost:8080`, SPA доступен без отдельного
+frontend-сервера. Для сборки установщика нужны JDK 21, Maven и npm; пути можно
+переопределить параметрами `-JdkHome`, `-MavenCmd`, `-InstallDir`.
 
 Основные переменные окружения:
 
