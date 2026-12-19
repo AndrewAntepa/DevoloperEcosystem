@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.developerecosystem.safebox.domain.release.Release;
 import com.developerecosystem.safebox.domain.release.ReleaseRepository;
 import com.developerecosystem.shared.event.DeploymentCompletedEvent;
+import com.developerecosystem.shared.pagination.PageQuery;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -49,5 +50,23 @@ public class ReleaseService {
             return releaseRepository.findAllByOwnerId(ownerId);
         }
         return releaseRepository.findAllByOwnerIdAndProjectId(ownerId, projectId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Release> list(UUID ownerId, UUID projectId, Integer page, Integer size) {
+        PageQuery pageQuery = PageQuery.of(page, size);
+        if (projectId == null) {
+            return releaseRepository.findAllByOwnerId(
+                    ownerId,
+                    pageQuery.page(),
+                    pageQuery.size()
+            );
+        }
+        return releaseRepository.findAllByOwnerIdAndProjectId(
+                ownerId,
+                projectId,
+                pageQuery.page(),
+                pageQuery.size()
+        );
     }
 }

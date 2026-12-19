@@ -7,6 +7,7 @@ import com.developerecosystem.devpulse.domain.error.ErrorEvent;
 import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
 import com.developerecosystem.devpulse.domain.service.MonitoredService;
 import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
+import com.developerecosystem.shared.pagination.PageQuery;
 import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.util.List;
 import java.util.Optional;
@@ -83,6 +84,17 @@ public class MonitoredServiceService {
     public List<ErrorEvent> listErrors(UUID ownerId, UUID serviceId) {
         MonitoredService service = findOwnedService(ownerId, serviceId);
         return errorEventRepository.findLatestByServiceId(service.id(), ERROR_HISTORY_LIMIT);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ErrorEvent> listErrors(UUID ownerId, UUID serviceId, Integer page, Integer size) {
+        MonitoredService service = findOwnedService(ownerId, serviceId);
+        PageQuery pageQuery = PageQuery.of(page, size);
+        return errorEventRepository.findLatestByServiceId(
+                service.id(),
+                pageQuery.page(),
+                pageQuery.size()
+        );
     }
 
     private MonitoredService findOwnedService(UUID ownerId, UUID serviceId) {

@@ -13,7 +13,7 @@ always scoped to the current user's `owner_id`.
 | `GET` | `/` | Lists the current user's services; optional `?projectId=` filter |
 | `POST` | `/{id}/rotate-key` | Replaces the service API key and returns the new key once |
 | `POST` | `/{id}/revoke-key` | Revokes the service API key immediately (`204 No Content`) |
-| `GET` | `/{id}/errors` | Returns the latest 100 errors of an owned service |
+| `GET` | `/{id}/errors` | Returns errors of an owned service (`?page=0&size=20`, max size 100) |
 
 ### Create service
 
@@ -66,6 +66,9 @@ plain API key in the `X-API-Key` header.
 ```
 
 `level` is one of `DEBUG`, `INFO`, `WARN`, `ERROR`, `CRITICAL`, `FATAL`.
+The errors list supports `page` (zero-based, default `0`) and `size` (default
+`20`, clamped to at most `100`) while keeping the JSON array response shape.
+
 `occurredAt` is optional and defaults to the current time. `message` is limited
 to 1000 characters and `stackTrace` to 10000 characters (`400 Bad Request` when
 exceeded). Response: `201 Created` with the stored error event. Invalid, revoked

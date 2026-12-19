@@ -37,6 +37,13 @@ public interface ProjectAccessApi {
 ```
 
 Pure Java interface in `com.developerecosystem.shared.project`, implemented by
-DevVault. DevPulse, AppDock and SafeBox use it (via `Optional`) to reject
+DevVault.
+
+## Pagination helper
+
+`com.developerecosystem.shared.pagination.PageQuery` normalizes `page`/`size`
+request parameters (default page `0`, size `20`, maximum size `100`). It is a
+pure Java record with no framework dependencies and is used by module services
+without exposing Spring Data types into domain repositories. DevPulse, AppDock and SafeBox use it (via `Optional`) to reject
 references to foreign project ids without creating cross-module internals imports
 or dependency cycles.

@@ -6,6 +6,7 @@ import com.developerecosystem.safebox.domain.backup.Backup;
 import com.developerecosystem.safebox.domain.backup.BackupRepository;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -25,15 +26,39 @@ public class BackupRepositoryAdapter implements BackupRepository {
 
     @Override
     public List<Backup> findAllByOwnerId(UUID ownerId) {
-        return backupJpaRepository.findAllByOwnerIdOrderByCreatedAtDesc(ownerId).stream()
-                .map(BackupJpaEntity::toDomain)
-                .toList();
+        return toDomain(backupJpaRepository.findAllByOwnerIdOrderByCreatedAtDesc(ownerId));
+    }
+
+    @Override
+    public List<Backup> findAllByOwnerId(UUID ownerId, int page, int size) {
+        return toDomain(backupJpaRepository.findAllByOwnerIdOrderByCreatedAtDesc(
+                ownerId,
+                PageRequest.of(page, size)
+        ));
     }
 
     @Override
     public List<Backup> findAllByOwnerIdAndProjectId(UUID ownerId, UUID projectId) {
-        return backupJpaRepository
-                .findAllByOwnerIdAndProjectIdOrderByCreatedAtDesc(ownerId, projectId).stream()
+        return toDomain(backupJpaRepository
+                .findAllByOwnerIdAndProjectIdOrderByCreatedAtDesc(ownerId, projectId));
+    }
+
+    @Override
+    public List<Backup> findAllByOwnerIdAndProjectId(
+            UUID ownerId,
+            UUID projectId,
+            int page,
+            int size
+    ) {
+        return toDomain(backupJpaRepository.findAllByOwnerIdAndProjectIdOrderByCreatedAtDesc(
+                ownerId,
+                projectId,
+                PageRequest.of(page, size)
+        ));
+    }
+
+    private static List<Backup> toDomain(List<BackupJpaEntity> entities) {
+        return entities.stream()
                 .map(BackupJpaEntity::toDomain)
                 .toList();
     }

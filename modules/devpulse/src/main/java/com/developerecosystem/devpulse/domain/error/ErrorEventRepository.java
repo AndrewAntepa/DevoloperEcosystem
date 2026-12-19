@@ -10,5 +10,7 @@ public interface ErrorEventRepository {
 
     List<ErrorEvent> findLatestByServiceId(UUID serviceId, int limit);
 
+    List<ErrorEvent> findLatestByServiceId(UUID serviceId, int page, int size);
+
     long countByServiceIdIn(Collection<UUID> serviceIds);
 }

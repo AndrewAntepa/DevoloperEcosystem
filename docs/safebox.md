@@ -25,7 +25,9 @@ scoped to the current user's `owner_id`.
 
 `projectId` is optional and is a logical reference to DevVault (no database FK);
 if supplied, it must belong to the current user or the request returns `404 Not
-Found`. Backups and releases lists are always filtered by the JWT owner.
+Found`. Backups and releases lists are always filtered by the JWT owner, keep the JSON
+array response shape, and support `?page=` (zero-based, default 0) and
+`?size=` (default 20, clamped to max 100).
 Response: `201 Created`.
 
 ## Releases API
@@ -34,7 +36,7 @@ Base path: `/api/v1/safebox/releases`
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/` | Lists releases; optional `?projectId=` filter |
+| `GET` | `/` | Lists releases; optional `?projectId=`, `?page=` (default 0), `?size=` (default 20, max 100) |
 
 Releases are created automatically from `DeploymentCompletedEvent`; there is no
 public create-release endpoint. The listener is idempotent by `deploymentId`,

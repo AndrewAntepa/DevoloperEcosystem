@@ -7,6 +7,7 @@ import com.developerecosystem.appdock.domain.deployment.Deployment;
 import com.developerecosystem.appdock.domain.deployment.DeploymentRepository;
 import com.developerecosystem.appdock.domain.deployment.DeploymentStatus;
 import com.developerecosystem.appdock.domain.server.ServerRepository;
+import com.developerecosystem.shared.pagination.PageQuery;
 import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.util.List;
 import java.util.Optional;
@@ -66,6 +67,24 @@ public class DeploymentService {
     @Transactional(readOnly = true)
     public List<Deployment> list(UUID ownerId, UUID projectId, UUID serverId) {
         return deploymentRepository.findAll(ownerId, projectId, serverId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Deployment> list(
+            UUID ownerId,
+            UUID projectId,
+            UUID serverId,
+            Integer page,
+            Integer size
+    ) {
+        PageQuery pageQuery = PageQuery.of(page, size);
+        return deploymentRepository.findAll(
+                ownerId,
+                projectId,
+                serverId,
+                pageQuery.page(),
+                pageQuery.size()
+        );
     }
 
     private void validateProjectReference(UUID ownerId, UUID projectId) {

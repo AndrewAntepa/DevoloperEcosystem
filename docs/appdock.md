@@ -31,7 +31,7 @@ Base path: `/api/v1/appdock/deployments`
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/` | Registers a deployment and publishes an event |
-| `GET` | `/` | Lists deployments; optional `?projectId=` and `?serverId=` filters |
+| `GET` | `/` | Lists deployments; optional `?projectId=`, `?serverId=`, `?page=` (default 0), `?size=` (default 20, max 100) |
 
 ### Create deployment
 

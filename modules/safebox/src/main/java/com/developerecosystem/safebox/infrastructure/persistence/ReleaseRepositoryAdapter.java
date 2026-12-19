@@ -6,6 +6,7 @@ import com.developerecosystem.safebox.domain.release.Release;
 import com.developerecosystem.safebox.domain.release.ReleaseRepository;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -30,15 +31,39 @@ public class ReleaseRepositoryAdapter implements ReleaseRepository {
 
     @Override
     public List<Release> findAllByOwnerId(UUID ownerId) {
-        return releaseJpaRepository.findAllByOwnerIdOrderByReleasedAtDesc(ownerId).stream()
-                .map(ReleaseJpaEntity::toDomain)
-                .toList();
+        return toDomain(releaseJpaRepository.findAllByOwnerIdOrderByReleasedAtDesc(ownerId));
+    }
+
+    @Override
+    public List<Release> findAllByOwnerId(UUID ownerId, int page, int size) {
+        return toDomain(releaseJpaRepository.findAllByOwnerIdOrderByReleasedAtDesc(
+                ownerId,
+                PageRequest.of(page, size)
+        ));
     }
 
     @Override
     public List<Release> findAllByOwnerIdAndProjectId(UUID ownerId, UUID projectId) {
-        return releaseJpaRepository
-                .findAllByOwnerIdAndProjectIdOrderByReleasedAtDesc(ownerId, projectId).stream()
+        return toDomain(releaseJpaRepository
+                .findAllByOwnerIdAndProjectIdOrderByReleasedAtDesc(ownerId, projectId));
+    }
+
+    @Override
+    public List<Release> findAllByOwnerIdAndProjectId(
+            UUID ownerId,
+            UUID projectId,
+            int page,
+            int size
+    ) {
+        return toDomain(releaseJpaRepository.findAllByOwnerIdAndProjectIdOrderByReleasedAtDesc(
+                ownerId,
+                projectId,
+                PageRequest.of(page, size)
+        ));
+    }
+
+    private static List<Release> toDomain(List<ReleaseJpaEntity> entities) {
+        return entities.stream()
                 .map(ReleaseJpaEntity::toDomain)
                 .toList();
     }

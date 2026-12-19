@@ -47,9 +47,12 @@ public class BackupController {
     @GetMapping
     public List<BackupResponse> list(
             Authentication authentication,
-            @RequestParam(required = false) UUID projectId
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "20") Integer size
     ) {
-        return backupService.list(currentUserId(authentication), projectId).stream()
+        return backupService
+                .list(currentUserId(authentication), projectId, page, size).stream()
                 .map(BackupResponse::from)
                 .toList();
     }

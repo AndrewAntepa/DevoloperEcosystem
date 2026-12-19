@@ -25,9 +25,12 @@ public class ReleaseController {
     @GetMapping
     public List<ReleaseResponse> list(
             Authentication authentication,
-            @RequestParam(required = false) UUID projectId
+            @RequestParam(required = false) UUID projectId,
+            @RequestParam(defaultValue = "0") Integer page,
+            @RequestParam(defaultValue = "20") Integer size
     ) {
-        return releaseService.list(currentUserId(authentication), projectId).stream()
+        return releaseService
+                .list(currentUserId(authentication), projectId, page, size).stream()
                 .map(ReleaseResponse::from)
                 .toList();
     }
