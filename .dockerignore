@@ -2,6 +2,10 @@
 .github
 .idea
 .vscode
+.env
+.env.*
+docs
+deploy
 **/target
 **/*.log
 frontend/node_modules

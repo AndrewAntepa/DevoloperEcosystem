@@ -123,3 +123,23 @@ The `test` profile uses in-memory H2 in PostgreSQL compatibility mode, so `mvn t
 `docker-compose.yml` binds PostgreSQL and Redis ports to `127.0.0.1` by default.
 For production, override `POSTGRES_PASSWORD`, `JWT_SECRET` and any port mappings
 in a separate compose override, and run with `SPRING_PROFILES_ACTIVE=prod`.
+
+## Actuator and graceful shutdown
+
+The application enables Spring Boot Actuator with only `health` and `info`
+exposed. Health probes (`/actuator/health/liveness`, `/actuator/health/readiness`)
+are enabled and `/actuator/health/**` is public. `/actuator/info` and other
+Actuator endpoints require `ROLE_ADMIN`. Graceful shutdown is enabled with a 30s
+shutdown phase timeout.
+
+Production profile (`application-prod.yml`) requires environment variables
+`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_SECRET`
+and `CORS_ALLOWED_ORIGINS`, disables Swagger UI/OpenAPI by default
+(`SWAGGER_ENABLED=false`) and uses structured ECS console logging.
+
+Production deployment uses `docker-compose.prod.yml` with `deploy/Caddyfile`
+(HTTPS/TLS reverse proxy), `.env.example` as the environment template, no
+published PostgreSQL/Redis ports and the `prod` compose profile for application
+services (`docker compose -f docker-compose.prod.yml --profile prod up -d`).
+Release images are published to `ghcr.io` by the `release-docker.yml` workflow on
+`v*` tags or manual dispatch.

@@ -52,3 +52,16 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -t developer-ecosystem-backend:ci .
+
+      - name: Build frontend image
+        run: docker build -t developer-ecosystem-frontend:ci ./frontend
