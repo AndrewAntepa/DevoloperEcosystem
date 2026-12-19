@@ -1,17 +1,22 @@
 package com.developerecosystem.safebox.application.backup;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 
 import com.developerecosystem.safebox.domain.backup.Backup;
 import com.developerecosystem.safebox.domain.backup.BackupRepository;
+import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -25,11 +30,19 @@ class BackupServiceTest {
     @Mock
     private BackupRepository backupRepository;
 
-    @InjectMocks
+    @Mock
+    private ProjectAccessApi projectAccessApi;
+
     private BackupService backupService;
+
+    @BeforeEach
+    void setUp() {
+        backupService = new BackupService(backupRepository, Optional.of(projectAccessApi));
+    }
 
     @Test
     void createAssignsOwnerAndNormalizesFields() {
+        given(projectAccessApi.isOwnedBy(PROJECT_ID, OWNER_ID)).willReturn(true);
         given(backupRepository.save(any(Backup.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));
 
@@ -48,6 +61,21 @@ class BackupServiceTest {
         assertThat(backup.storagePath()).isEqualTo("/backups/nightly.tar.gz");
         assertThat(backup.checksumSha256()).isEqualTo(CHECKSUM);
         assertThat(backup.createdAt()).isNotNull();
+    }
+
+    @Test
+    void createRejectsProjectOwnedByAnotherUser() {
+        given(projectAccessApi.isOwnedBy(PROJECT_ID, OWNER_ID)).willReturn(false);
+
+        assertThatThrownBy(() -> backupService.create(
+                OWNER_ID,
+                PROJECT_ID,
+                "Nightly backup",
+                "/backups/nightly.tar.gz",
+                CHECKSUM
+        )).isInstanceOf(InvalidProjectReferenceException.class);
+
+        then(backupRepository).should(never()).save(any());
     }
 
     @Test

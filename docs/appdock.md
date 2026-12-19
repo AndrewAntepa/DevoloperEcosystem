@@ -44,9 +44,11 @@ Base path: `/api/v1/appdock/deployments`
 }
 ```
 
-`projectId` is optional and is a logical reference to DevVault (no database FK).
+`projectId` is optional and is a logical reference to DevVault (no database FK);
+if supplied, it must belong to the current user or the request returns `404 Not
+Found`. The server must also be owned by the current user.
 `status` defaults to `SUCCESS` and accepts `PENDING`, `IN_PROGRESS`, `SUCCESS`,
-`FAILED`, `ROLLED_BACK`.
+`FAILED`, `ROLLED_BACK`. All list endpoints are filtered by the JWT owner.
 
 Only a deployment with status `SUCCESS` triggers the infrastructure adapter
 `SpringDeploymentEventPublisher`, which publishes `DeploymentCompletedEvent`

@@ -25,3 +25,18 @@ application event listener and must not access AppDock internals directly.
 
 SafeBox consumes this event to create release records idempotently by
 `deploymentId`.
+
+## Project ownership contract
+
+### `ProjectAccessApi`
+
+```java
+public interface ProjectAccessApi {
+    boolean isOwnedBy(UUID projectId, UUID ownerId);
+}
+```
+
+Pure Java interface in `com.developerecosystem.shared.project`, implemented by
+DevVault. DevPulse, AppDock and SafeBox use it (via `Optional`) to reject
+references to foreign project ids without creating cross-module internals imports
+or dependency cycles.

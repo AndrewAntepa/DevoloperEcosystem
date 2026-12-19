@@ -50,6 +50,7 @@ public class ErrorIngestionService {
         }
 
         MonitoredService service = serviceRepository.findByApiKeyHash(apiKeyManager.hash(apiKey))
+                .filter(candidate -> apiKeyManager.matches(apiKey, candidate.apiKeyHash()))
                 .orElseThrow(InvalidApiKeyException::new);
 
         rateLimiter.checkAllowed(service.id());
@@ -64,7 +65,7 @@ public class ErrorIngestionService {
         ErrorEvent saved = errorEventRepository.save(event);
 
         if (service.projectId() != null) {
-            cacheEvictor.evict(service.projectId());
+            cacheEvictor.evict(service.ownerId(), service.projectId());
         }
         return saved;
     }

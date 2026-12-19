@@ -14,6 +14,7 @@ public record IngestErrorRequest(
         @Size(max = 1000, message = "message must not exceed 1000 characters")
         String message,
 
+        @Size(max = 10000, message = "stackTrace must not exceed 10000 characters")
         String stackTrace,
 
         Instant occurredAt

@@ -32,6 +32,10 @@ public record MonitoredService(
         }
     }
 
+    public MonitoredService withApiKeyHash(String newApiKeyHash) {
+        return new MonitoredService(id, ownerId, projectId, name, newApiKeyHash, createdAt);
+    }
+
     public static MonitoredService create(
             UUID ownerId,
             UUID projectId,

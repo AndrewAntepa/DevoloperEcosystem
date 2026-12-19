@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import com.developerecosystem.devvault.domain.project.Project;
 import com.developerecosystem.devvault.domain.project.ProjectRepository;
+import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -13,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @ConditionalOnProperty(prefix = "ecosystem.modules.devvault", name = "enabled", havingValue = "true", matchIfMissing = true)
-public class ProjectService {
+public class ProjectService implements ProjectAccessApi {
 
     private final ProjectRepository projectRepository;
 
@@ -49,6 +50,12 @@ public class ProjectService {
 
     public void delete(UUID ownerId, UUID projectId) {
         projectRepository.delete(findOwnedProject(ownerId, projectId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isOwnedBy(UUID projectId, UUID ownerId) {
+        return projectRepository.findByIdAndOwnerId(projectId, ownerId).isPresent();
     }
 
     private Project findOwnedProject(UUID ownerId, UUID projectId) {

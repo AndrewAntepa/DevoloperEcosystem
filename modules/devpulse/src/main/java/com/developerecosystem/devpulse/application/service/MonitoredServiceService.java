@@ -7,7 +7,9 @@ import com.developerecosystem.devpulse.domain.error.ErrorEvent;
 import com.developerecosystem.devpulse.domain.error.ErrorEventRepository;
 import com.developerecosystem.devpulse.domain.service.MonitoredService;
 import com.developerecosystem.devpulse.domain.service.MonitoredServiceRepository;
+import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
@@ -23,23 +25,27 @@ public class MonitoredServiceService {
     private final MonitoredServiceRepository serviceRepository;
     private final ErrorEventRepository errorEventRepository;
     private final ApiKeyManager apiKeyManager;
+    private final Optional<ProjectAccessApi> projectAccessApi;
 
     public MonitoredServiceService(
             MonitoredServiceRepository serviceRepository,
             ErrorEventRepository errorEventRepository,
-            ApiKeyManager apiKeyManager
+            ApiKeyManager apiKeyManager,
+            Optional<ProjectAccessApi> projectAccessApi
     ) {
         this.serviceRepository = serviceRepository;
         this.errorEventRepository = errorEventRepository;
         this.apiKeyManager = apiKeyManager;
+        this.projectAccessApi = projectAccessApi;
     }
 
     @CacheEvict(
             cacheNames = "monitoringSummary",
-            key = "#projectId",
+            key = "#ownerId + ':' + #projectId",
             condition = "#projectId != null"
     )
     public CreatedService createService(UUID ownerId, UUID projectId, String name) {
+        validateProjectReference(ownerId, projectId);
         String apiKey = apiKeyManager.generate();
         MonitoredService service = MonitoredService.create(
                 ownerId,
@@ -48,6 +54,21 @@ public class MonitoredServiceService {
                 apiKeyManager.hash(apiKey)
         );
         return new CreatedService(serviceRepository.save(service), apiKey);
+    }
+
+    public CreatedService rotateKey(UUID ownerId, UUID serviceId) {
+        MonitoredService service = findOwnedService(ownerId, serviceId);
+        String apiKey = apiKeyManager.generate();
+        MonitoredService updated = serviceRepository.save(
+                service.withApiKeyHash(apiKeyManager.hash(apiKey))
+        );
+        return new CreatedService(updated, apiKey);
+    }
+
+    public void revokeKey(UUID ownerId, UUID serviceId) {
+        MonitoredService service = findOwnedService(ownerId, serviceId);
+        String unrevealedKey = apiKeyManager.generate();
+        serviceRepository.save(service.withApiKeyHash(apiKeyManager.hash(unrevealedKey)));
     }
 
     @Transactional(readOnly = true)
@@ -60,9 +81,21 @@ public class MonitoredServiceService {
 
     @Transactional(readOnly = true)
     public List<ErrorEvent> listErrors(UUID ownerId, UUID serviceId) {
-        MonitoredService service = serviceRepository.findByIdAndOwnerId(serviceId, ownerId)
-                .orElseThrow(() -> new ServiceNotFoundException(serviceId));
-
+        MonitoredService service = findOwnedService(ownerId, serviceId);
         return errorEventRepository.findLatestByServiceId(service.id(), ERROR_HISTORY_LIMIT);
+    }
+
+    private MonitoredService findOwnedService(UUID ownerId, UUID serviceId) {
+        return serviceRepository.findByIdAndOwnerId(serviceId, ownerId)
+                .orElseThrow(() -> new ServiceNotFoundException(serviceId));
+    }
+
+    private void validateProjectReference(UUID ownerId, UUID projectId) {
+        if (projectId == null) {
+            return;
+        }
+        if (projectAccessApi.isEmpty() || !projectAccessApi.get().isOwnedBy(projectId, ownerId)) {
+            throw new InvalidProjectReferenceException(projectId);
+        }
     }
 }

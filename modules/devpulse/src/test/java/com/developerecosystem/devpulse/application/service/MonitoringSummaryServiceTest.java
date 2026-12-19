@@ -47,6 +47,21 @@ class MonitoringSummaryServiceTest {
     }
 
     @Test
+    void returnsOwnerScopedCountsForProject() {
+        MonitoredService first = service("First");
+        given(serviceRepository.findAllByOwnerIdAndProjectId(OWNER_ID, PROJECT_ID))
+                .willReturn(List.of(first));
+        given(errorEventRepository.countByServiceIdIn(List.of(first.id()))).willReturn(2L);
+
+        MonitoringSummaryApi.MonitoringSummary summary =
+                monitoringSummaryService.getSummary(OWNER_ID, PROJECT_ID);
+
+        assertThat(summary.projectId()).isEqualTo(PROJECT_ID);
+        assertThat(summary.serviceCount()).isEqualTo(1);
+        assertThat(summary.errorCount()).isEqualTo(2);
+    }
+
+    @Test
     void returnsZeroErrorsWhenProjectHasNoServices() {
         given(serviceRepository.findAllByProjectId(PROJECT_ID)).willReturn(List.of());
 

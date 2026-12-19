@@ -54,6 +54,27 @@ public class MonitoredServiceController {
                 .toList();
     }
 
+    @PostMapping("/{serviceId}/rotate-key")
+    public CreatedServiceResponse rotateKey(
+            Authentication authentication,
+            @PathVariable UUID serviceId
+    ) {
+        CreatedService rotated = monitoredServiceService.rotateKey(
+                currentUserId(authentication),
+                serviceId
+        );
+        return CreatedServiceResponse.from(rotated);
+    }
+
+    @PostMapping("/{serviceId}/revoke-key")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeKey(
+            Authentication authentication,
+            @PathVariable UUID serviceId
+    ) {
+        monitoredServiceService.revokeKey(currentUserId(authentication), serviceId);
+    }
+
     @GetMapping("/{serviceId}/errors")
     public List<ErrorEventResponse> errors(
             Authentication authentication,

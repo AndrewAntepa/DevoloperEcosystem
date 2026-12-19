@@ -7,7 +7,9 @@ import com.developerecosystem.appdock.domain.deployment.Deployment;
 import com.developerecosystem.appdock.domain.deployment.DeploymentRepository;
 import com.developerecosystem.appdock.domain.deployment.DeploymentStatus;
 import com.developerecosystem.appdock.domain.server.ServerRepository;
+import com.developerecosystem.shared.project.ProjectAccessApi;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,15 +24,18 @@ public class DeploymentService {
     private final DeploymentRepository deploymentRepository;
     private final ServerRepository serverRepository;
     private final DeploymentEventPublisher eventPublisher;
+    private final Optional<ProjectAccessApi> projectAccessApi;
 
     public DeploymentService(
             DeploymentRepository deploymentRepository,
             ServerRepository serverRepository,
-            DeploymentEventPublisher eventPublisher
+            DeploymentEventPublisher eventPublisher,
+            Optional<ProjectAccessApi> projectAccessApi
     ) {
         this.deploymentRepository = deploymentRepository;
         this.serverRepository = serverRepository;
         this.eventPublisher = eventPublisher;
+        this.projectAccessApi = projectAccessApi;
     }
 
     public Deployment create(
@@ -42,6 +47,7 @@ public class DeploymentService {
     ) {
         serverRepository.findByIdAndOwnerId(serverId, ownerId)
                 .orElseThrow(() -> new ServerNotFoundException(serverId));
+        validateProjectReference(ownerId, projectId);
 
         Deployment deployment = Deployment.create(
                 ownerId,
@@ -60,5 +66,14 @@ public class DeploymentService {
     @Transactional(readOnly = true)
     public List<Deployment> list(UUID ownerId, UUID projectId, UUID serverId) {
         return deploymentRepository.findAll(ownerId, projectId, serverId);
+    }
+
+    private void validateProjectReference(UUID ownerId, UUID projectId) {
+        if (projectId == null) {
+            return;
+        }
+        if (projectAccessApi.isEmpty() || !projectAccessApi.get().isOwnedBy(projectId, ownerId)) {
+            throw new InvalidProjectReferenceException(projectId);
+        }
     }
 }
