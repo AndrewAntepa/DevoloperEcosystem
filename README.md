@@ -2,272 +2,191 @@
 
 [![CI](https://github.com/AndrewAntepa/DevoloperEcosystem/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/AndrewAntepa/DevoloperEcosystem/actions/workflows/ci.yml)
 
-Модульный монолит для управления разработкой: авторизация, проекты, мониторинг,
-деплой и резервные копии. Все бизнес-модули живут в одном приложении, но
-изолированы по пакетам, схемам PostgreSQL и публичным контрактам.
-
-## Архитектура
-
-Монолит разделён на модули с четырьмя слоями:
-
-- `api` — REST-контроллеры, DTO, публичные контракты и события;
-- `application` — use-cases и транзакционные границы;
-- `domain` — сущности, правила и интерфейсы репозиториев;
-- `infrastructure` — JPA-адаптеры, конфигурация и Flyway-миграции.
-
-Правила изоляции:
-
-- каждый модуль работает только со своей схемой PostgreSQL;
-- между модулями нет внешних ключей — только логические UUID-связи;
-- модуль может использовать только публичный пакет `api` другого модуля;
-- сквозные сценарии связываются через события;
-- границы проверяются `ArchitectureTest` (ArchUnit).
-
-## Модули
-
-| Модуль | Назначение | Схема БД |
-|---|---|---|
-| `core` | Пользователи, JWT-авторизация, роли и настройки | `core` |
-| `devvault` | Проекты, заметки и база знаний | `devvault` |
-| `devpulse` | Сервисы, ошибки и мониторинг | `devpulse` |
-| `appdock` | Серверы и деплои | `appdock` |
-| `safebox` | Бэкапы и релизы | `safebox` |
-| `devpulse-sdk` | Лёгкий Java SDK для DevPulse ingest | — |
-| `shared` | Общие интеграционные события | — |
-| `app` | Spring Boot entry point, OpenAPI и тесты | — |
-
-Связи между модулями:
-
-- `core` выдаёт JWT, который используют защищённые эндпоинты остальных модулей;
-- `devvault` опционально читает сводку из `devpulse.api.MonitoringSummaryApi`;
-- `appdock` публикует `DeploymentCompletedEvent` из `shared`;
-- `safebox` слушает это событие и автоматически создаёт релиз.
-
-## Feature Toggles
-
-Бизнес-модули можно включать и выключать через `ecosystem.modules.*.enabled`.
-По умолчанию все флаги включены.
-
-| Property | Модуль | По умолчанию |
-|---|---|---|
-| `ecosystem.modules.devvault.enabled` | `devvault` | `true` |
-| `ecosystem.modules.devpulse.enabled` | `devpulse` | `true` |
-| `ecosystem.modules.appdock.enabled` | `appdock` | `true` |
-| `ecosystem.modules.safebox.enabled` | `safebox` | `true` |
-
-Отключённый модуль не регистрирует свои контроллеры, сервисы, репозитории и
-слушатели событий, а его Flyway-миграции не выполняются. Например:
-
-```bash
-ECOSYSTEM_MODULES_DEVPULSE_ENABLED=false java -jar app/target/app-0.1.0-SNAPSHOT.jar
-```
-
-или:
-
-```bash
-java -jar app/target/app-0.1.0-SNAPSHOT.jar --ecosystem.modules.devpulse.enabled=false
-```
-
-Статус модулей доступен через защищённый `GET /api/v1/core/modules`:
-
-```json
-[
-  {"name": "devvault", "enabled": true},
-  {"name": "devpulse", "enabled": false},
-  {"name": "appdock", "enabled": true},
-  {"name": "safebox", "enabled": true}
-]
-```
-
-Без `devpulse` модуль `devvault` продолжает работать, но его `overview`
-возвращается без блока `monitoring`.
-
-## Кэширование и Rate Limiting
-
-Сводка мониторинга кэшируется в `monitoringSummary` на 60 секунд. Кэш
-инвалидируется при создании сервиса и при приёме новой ошибки, если сервис
-привязан к проекту.
-
-Приём ошибок ограничен по количеству запросов на сервис —
-`ecosystem.devpulse.ingest-rate-limit-per-minute` (по умолчанию `60`). При
-превышении возвращается `429 Too Many Requests` в формате `ProblemDetail`.
-
-- при `ecosystem.redis.enabled=true` используется Redis (`StringRedisTemplate`);
-- при `ecosystem.redis.enabled=false` — in-memory limiter.
-
-Тестовый профиль использует `spring.cache.type=simple`, отключает Redis
-автоконфигурацию и работает без Docker.
-
-## DevPulse SDK
-
-Для внешних Java-сервисов есть модуль `devpulse-sdk` на чистом Java 21 и
-`java.net.http.HttpClient` (без Spring/JPA):
-
-```java
-DevPulseClient client = DevPulseClient.builder()
-        .baseUrl("http://localhost:8080")
-        .apiKey(apiKey)
-        .build();
-
-client.reportError(ErrorLevel.ERROR, "Database unavailable", stackTrace);
-```
-
-Подробнее: `docs/devpulse-sdk.md`.
+**Developer Ecosystem** — модульный монолит для управления разработкой и
+эксплуатацией сервисов: единая авторизация, проекты и техническая документация,
+сбор ошибок с группировкой и статистикой, учёт серверов и деплоев, релизы с
+PatchNote и резервные копии. Проект демонстрирует практики Java Backend
+разработки: строгие границы модулей, PostgreSQL-схемы на модуль, Flyway,
+событийную интеграцию, безопасность, наблюдаемость, Docker/Compose и CI/CD.
 
 ## Стек
 
-- Java 21
-- Spring Boot 3.x
-- Spring Security + JWT (`jjwt`)
-- Spring Data JPA + PostgreSQL
-- Spring Cache + Redis
-- Flyway
-- H2 (тесты и локальный режим)
-- springdoc-openapi / Swagger UI
-- Vite + React + TypeScript
-- JUnit 5, Mockito, ArchUnit
-- Docker Compose
+- **Backend:** Java 21, Spring Boot 3.x, Spring Security + JWT (`jjwt` HS256),
+  Spring Data JPA, Flyway, Spring Cache + Redis, Spring Boot Actuator
+- **База данных:** PostgreSQL 17 (одна БД, отдельная схема на модуль), H2 в
+  режиме PostgreSQL для тестов и локального Windows-режима
+- **Frontend:** React 19 + TypeScript, Vite, Vitest + Testing Library
+- **SDK:** `devpulse-sdk` на `java.net.http.HttpClient` без Spring/JPA
+- **Тестирование:** JUnit 5, Mockito, AssertJ, ArchUnit, Testcontainers
+- **Инфраструктура:** Docker, Docker Compose (dev/prod), Caddy (HTTPS),
+  GitHub Actions, GHCR, Windows PowerShell installer
 
-## Запуск
+## Архитектура
 
-### Требования
+```mermaid
+flowchart LR
+  UI["React + TypeScript Frontend"] -->|"REST /api"| MONO
 
-- JDK 21
-- Maven 3.9+
-- Node.js 22.12+ (рекомендуется 24) и npm
-- Docker с Docker Compose
+  subgraph MONO["Spring Boot modular monolith (app)"]
+    CORE["Core<br/>auth, JWT, roles, module registry"]
+    DV["DevVault<br/>projects, notes, docs, ADR"]
+    DP["DevPulse<br/>services, errors, groups, stats"]
+    AD["AppDock<br/>servers, deployments, logs"]
+    SB["SafeBox<br/>backups, releases, PatchNote"]
+    SH["Shared<br/>DeploymentCompletedEvent, ProjectAccessApi, PageQuery"]
+    DV -.->|"MonitoringSummaryApi"| DP
+    DV -->|"implements ProjectAccessApi"| SH
+    DP --> SH
+    AD --> SH
+    SB --> SH
+    AD -->|"DeploymentCompletedEvent (AFTER_COMMIT)"| SB
+  end
 
-### 1. Весь стек в Docker
+  SDK["devpulse-sdk (Java 21)"] -->|"POST /ingest/errors + X-API-Key"| DP
+
+  subgraph PG["PostgreSQL 17 — one database, isolated schemas"]
+    S1["core"]
+    S2["devvault"]
+    S3["devpulse"]
+    S4["appdock"]
+    S5["safebox"]
+  end
+
+  CORE --> S1
+  DV --> S2
+  DP --> S3
+  AD --> S4
+  SB --> S5
+  DP --> REDIS[("Redis<br/>monitoringSummary cache + ingest rate limit")]
+```
+
+Подробно: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Модули: реализовано и Roadmap
+
+| Модуль | Реализовано сейчас | Roadmap (не реализовано) |
+|---|---|---|
+| `core` | Регистрация/логин, JWT HS256, роли `USER`/`ADMIN`, BCrypt, реестр модулей, feature toggles, ProblemDetail-ошибки | Управление пользователями и ролями через API, refresh/revocation токенов, MFA |
+| `devvault` | CRUD проектов, overview с опциональной сводкой DevPulse, заметки/документация/ADR (`NOTE`/`DOC`/`ADR`) с фильтром и проверкой владельца | Полнотекстовый поиск, вложения, версионирование заметок, публичный API проектов |
+| `devpulse` | Сервисы и API-ключи (SHA-256, ротация/отзыв), приём ошибок с fingerprint, фильтры `level`/`from`/`to`, пагинация, группировка, статистика, rate limiting, кэш сводки | Полноценный APM (трейсы/метрики), алерты и уведомления, retention-политики, поиск по стеку |
+| `appdock` | Серверы, деплои с логами и `previousDeploymentId`, порт `DeploymentExecutor` с безопасной `MetadataOnlyDeploymentExecutor`, событие успешного деплоя | Реальный SSH/agent-деплой (ServerPilot), управление контейнерами, откаты и approvals |
+| `safebox` | Бэкапы (метаданные), авто-релизы из события деплоя, ручное создание релиза, PatchNote, проверка владельца | Реальные S3/файловые бэкапы, restore, расписание, шифрование и проверка целостности |
+| `shared` | `DeploymentCompletedEvent`, `ProjectAccessApi`, `PageQuery` без зависимостей от фреймворков | Outbox/внешняя шина событий при выделении сервисов |
+| `devpulse-sdk` | Java 21 клиент: таймауты, async, `AutoCloseable`, `reportErrorSafely`, `failSilently` | Пакетная отправка, circuit breaker, метрики клиента |
+| `app` + инфраструктура | Actuator health/info и пробы, graceful shutdown, prod-профиль, Docker dev/prod, Caddy TLS, CI/CD и GHCR | Kubernetes/Helm, OpenTelemetry-трейсинг, полноценный APM-мониторинг |
+
+## Быстрый старт
+
+Требования: JDK 21, Maven 3.9+, Node.js 22.12+ (рекомендуется 24) и npm,
+Docker с Docker Compose (для контейнерного запуска).
+
+### Docker Compose (dev)
 
 ```bash
 docker compose up --build -d
 ```
 
-Поднимаются backend, frontend, PostgreSQL 17 и Redis 7:
-
 - UI: http://localhost:3000
-- backend API: http://localhost:8080
-- Swagger UI: http://localhost:8080/swagger-ui.html
+- Backend API: http://localhost:8080
+- Swagger UI (dev): http://localhost:8080/swagger-ui.html
+- PostgreSQL и Redis опубликованы только на `127.0.0.1`
 
-Frontend-контейнер (nginx) раздаёт SPA и проксирует `/api/` на backend.
+Остановить: `docker compose down`.
 
-Остановить стек:
-
-```bash
-docker compose down
-```
-
-### 2. Инфраструктура для локальной разработки
+### Docker Compose (prod-заготовка)
 
 ```bash
-docker compose up -d postgres redis
+cp .env.example .env
+# заполните секреты и DOMAIN в .env
+docker compose -f docker-compose.prod.yml --profile prod up -d --build
 ```
 
-Параметры по умолчанию совпадают с `application.yml`:
+Production-стек не публикует PostgreSQL и Redis наружу, использует `prod`
+профиль backend, Caddy reverse proxy с автоматическим HTTPS/TLS и
+`application-prod.yml` с обязательными env-переменными. Swagger UI в prod
+отключён по умолчанию (`SWAGGER_ENABLED=false`). Подробнее:
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-- база: `developer_ecosystem`
-- пользователь: `devecosystem`
-- пароль: `devecosystem`
-- порт: `5432`
-
-### 3. Тесты
-
-```bash
-mvn clean test
-```
-
-Тестам не нужен Docker: используется профиль `test` и H2 в режиме PostgreSQL.
-
-### 4. Backend
-
-```bash
-mvn clean package
-java -jar app/target/app-0.1.0-SNAPSHOT.jar
-```
-
-Приложение будет доступно на `http://localhost:8080`. Для default-профиля нужны
-PostgreSQL и Redis; для автономного режима используйте `application-local.yml`
-или установщик для Windows ниже.
-
-### 5. Frontend
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Frontend откроется на `http://localhost:5173`. Vite проксирует `/api` на
-`http://localhost:8080`, поэтому backend должен быть запущен. Для прямых
-запросов с фронтенда в CORS разрешён origin `http://localhost:5173`.
-
-Доступны вход, регистрация, список модулей в боковой панели, полноценный
-DevVault, DevPulse (сервисы и ошибки), AppDock (серверы и деплои) и SafeBox
-(бэкапы и автоматические релизы).
-
-Сборка фронтенда:
-
-```bash
-cd frontend
-npm run build
-```
-
-`npm run build` выполняет `tsc --noEmit` и production-сборку Vite.
-
-### 6. Windows: локальная установка без Docker
+### Локальная установка на Windows (без Docker)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/install-windows.ps1
 ```
 
-Скрипт собирает frontend и backend, упаковывает `frontend/dist` в статику
-`app`, устанавливает приложение в `%LOCALAPPDATA%\DeveloperEcosystem` и создаёт
-ярлыки `Developer Ecosystem.lnk` на Рабочем столе и в меню Пуск.
+Скрипт собирает frontend и backend, устанавливает приложение в
+`%LOCALAPPDATA%\DeveloperEcosystem`, создаёт ярлыки и запускает JAR с профилем
+`local` (H2 file DB в `%USERPROFILE%\.developer-ecosystem\data`, без Redis).
+Приложение открывается на http://localhost:8080. Пути к JDK/Maven можно
+переопределить через `-JdkHome`, `-MavenCmd`, `-InstallDir`.
 
-Запуск через ярлык использует профиль `local`:
+### Тесты и проверки
 
-- H2 file database: `%USERPROFILE%\.developer-ecosystem\data`
-- `spring.cache.type=simple`
-- Redis и его автоконфигурация отключены
+```bash
+mvn clean test
 
-Приложение открывается на `http://localhost:8080`, SPA доступен без отдельного
-frontend-сервера. Для сборки установщика нужны JDK 21, Maven и npm; пути можно
-переопределить параметрами `-JdkHome`, `-MavenCmd`, `-InstallDir`.
+cd frontend
+npm ci
+npx tsc --noEmit
+npm test
+npm run build
+```
 
-Основные переменные окружения:
+`mvn clean test` не требует Docker: используется профиль `test` и H2 в режиме
+PostgreSQL. `PostgresAndRedisIntegrationTest` на Testcontainers автоматически
+пропускается без Docker и выполняется в GitHub Actions на `ubuntu-latest`.
 
-| Переменная | Назначение | Значение по умолчанию |
-|---|---|---|
-| `DB_URL` | JDBC URL PostgreSQL | `jdbc:postgresql://localhost:5432/developer_ecosystem` |
-| `DB_USERNAME` | Пользователь БД | `devecosystem` |
-| `DB_PASSWORD` | Пароль БД | `devecosystem` |
-| `JWT_SECRET` | Секрет подписи JWT | development-only значение |
-| `JWT_EXPIRATION` | Время жизни токена | `1h` |
-| `REDIS_HOST` | Хост Redis | `localhost` |
-| `REDIS_PORT` | Порт Redis | `6379` |
-| `ECOSYSTEM_REDIS_ENABLED` | Использовать Redis для rate limiting | `true` |
-| `ECOSYSTEM_DEVPULSE_INGEST_RATE_LIMIT_PER_MINUTE` | Лимит ingest на сервис | `60` |
-| `SERVER_PORT` | Порт приложения | `8080` |
+### Swagger UI
 
-Для окружений, отличных от локального, обязательно задайте собственный
-`JWT_SECRET`.
+В dev-профиле: http://localhost:8080/swagger-ui.html и OpenAPI JSON
+http://localhost:8080/v3/api-docs. Нажмите **Authorize** и вставьте JWT из
+`POST /api/v1/auth/login`. В production Swagger UI/OpenAPI отключены по
+умолчанию.
 
-## Swagger UI
+## Демо-сценарий (сквозной путь пользователя)
 
-После запуска приложения:
+1. **Регистрация и логин (Core).** Откройте UI (`/register` → `/login`) или
+   вызовите `POST /api/v1/auth/register`, затем `POST /api/v1/auth/login`.
+   Сохраните `accessToken`; в Swagger UI нажмите **Authorize**.
+2. **Проект в DevVault.** Создайте проект в разделе **DevVault** (или
+   `POST /api/v1/devvault/projects`). При желании добавьте заметку/документацию/ADR
+   в секции «Заметки», отфильтруйте по типу `NOTE`/`DOC`/`ADR`.
+3. **Деплой в AppDock и авто-релиз в SafeBox.** В **AppDock** создайте сервер,
+   затем деплой со статусом `SUCCESS`, при необходимости с `logOutput`.
+   Backend публикует `DeploymentCompletedEvent` после коммита транзакции, и
+   **SafeBox** автоматически создаёт релиз. В **SafeBox** откройте релиз,
+   заполните PatchNote (`PUT /api/v1/safebox/releases/{id}/patch-note`) и при
+   желании создайте ручной релиз или бэкап.
+4. **Сервис в DevPulse и ошибка через SDK.** В **DevPulse** создайте сервис,
+   привязанный к проекту, и сохраните показанный один раз API key. Отправьте
+   ошибку через `devpulse-sdk` (или UI-форму ingest):
 
-- Swagger UI: http://localhost:8080/swagger-ui.html
-- OpenAPI JSON: http://localhost:8080/v3/api-docs
+   ```java
+   try (DevPulseClient client = DevPulseClient.builder()
+           .baseUrl("http://localhost:8080")
+           .apiKey(apiKey)
+           .timeout(Duration.ofSeconds(5))
+           .build()) {
+       client.reportError(ErrorLevel.ERROR, "Database unavailable", stackTrace);
+   }
+   ```
 
-В Swagger UI нажмите **Authorize** и вставьте JWT, полученный через
-`POST /api/v1/auth/login`.
+5. **Аналитика и сводка.** В **DevPulse** откройте ошибки сервиса: доступны
+   фильтр по уровню, переключатель «События / Группы» и панель статистики
+   (`GET /api/v1/devpulse/services/{id}/errors`, `.../error-groups`, `.../stats`).
+   В **DevVault** нажмите **Overview** у проекта — сводка покажет количество
+   сервисов и ошибок. Ключ сервиса можно ротировать или отозвать кнопками в
+   DevPulse; после отзыва старый ключ сразу отклоняется.
 
-## Документация модулей
+## Документация
 
-- `docs/core.md`
-- `docs/devvault.md`
-- `docs/devpulse.md`
-- `docs/appdock.md`
-- `docs/safebox.md`
-- `docs/devpulse-sdk.md`
-- `docs/shared.md`
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — границы модулей, 4 слоя,
+  ArchUnit, событийная модель, готовность к микросервисам
+- [docs/SECURITY.md](docs/SECURITY.md) — JWT, роли, IDOR/ProjectAccessApi,
+  API-ключи, rate limiting, изоляция БД/Redis
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — dev/prod Compose, Caddy HTTPS,
+  Actuator, graceful shutdown, CI/CD и GHCR, Windows installer
+- [docs/ROADMAP.md](docs/ROADMAP.md) — честный план развития модулей
+- Модули: [core](docs/core.md), [devvault](docs/devvault.md),
+  [devpulse](docs/devpulse.md), [appdock](docs/appdock.md),
+  [safebox](docs/safebox.md), [shared](docs/shared.md),
+  [devpulse-sdk](docs/devpulse-sdk.md)
