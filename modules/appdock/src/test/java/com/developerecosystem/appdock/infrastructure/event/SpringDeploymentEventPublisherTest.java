@@ -31,15 +31,7 @@ class SpringDeploymentEventPublisherTest {
     void publishesDeploymentCompletedEvent() {
         SpringDeploymentEventPublisher publisher =
                 new SpringDeploymentEventPublisher(applicationEventPublisher);
-        Deployment deployment = new Deployment(
-                DEPLOYMENT_ID,
-                OWNER_ID,
-                SERVER_ID,
-                PROJECT_ID,
-                "1.4.0",
-                DeploymentStatus.SUCCESS,
-                DEPLOYED_AT
-        );
+        Deployment deployment = deployment(DeploymentStatus.SUCCESS);
 
         publisher.publish(deployment);
 
@@ -54,5 +46,27 @@ class SpringDeploymentEventPublisherTest {
         assertThat(event.ownerId()).isEqualTo(OWNER_ID);
         assertThat(event.version()).isEqualTo("1.4.0");
         assertThat(event.completedAt()).isEqualTo(DEPLOYED_AT);
+    }
+
+    @Test
+    void doesNotPublishEventForFailedDeployment() {
+        SpringDeploymentEventPublisher publisher =
+                new SpringDeploymentEventPublisher(applicationEventPublisher);
+
+        publisher.publish(deployment(DeploymentStatus.FAILED));
+
+        then(applicationEventPublisher).shouldHaveNoInteractions();
+    }
+
+    private static Deployment deployment(DeploymentStatus status) {
+        return new Deployment(
+                DEPLOYMENT_ID,
+                OWNER_ID,
+                SERVER_ID,
+                PROJECT_ID,
+                "1.4.0",
+                status,
+                DEPLOYED_AT
+        );
     }
 }

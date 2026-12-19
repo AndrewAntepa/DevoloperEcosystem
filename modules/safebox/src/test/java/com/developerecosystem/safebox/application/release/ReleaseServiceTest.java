@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 
 import com.developerecosystem.safebox.domain.release.Release;
 import com.developerecosystem.safebox.domain.release.ReleaseRepository;
@@ -62,6 +63,19 @@ class ReleaseServiceTest {
         assertThat(release).isEmpty();
         then(releaseRepository).should().existsByDeploymentId(DEPLOYMENT_ID);
         then(releaseRepository).should(never()).save(any());
+    }
+
+    @Test
+    void repeatedDeploymentEventCreatesOnlyOneRelease() {
+        given(releaseRepository.existsByDeploymentId(DEPLOYMENT_ID)).willReturn(false, true);
+        given(releaseRepository.save(any(Release.class)))
+                .willAnswer(invocation -> invocation.getArgument(0));
+
+        assertThat(releaseService.registerFromDeployment(event())).isPresent();
+        assertThat(releaseService.registerFromDeployment(event())).isEmpty();
+
+        then(releaseRepository).should(times(2)).existsByDeploymentId(DEPLOYMENT_ID);
+        then(releaseRepository).should(times(1)).save(any(Release.class));
     }
 
     @Test

@@ -51,7 +51,9 @@ public class DeploymentService {
                 status != null ? status : DEFAULT_STATUS
         );
         Deployment saved = deploymentRepository.save(deployment);
-        eventPublisher.publish(saved);
+        if (saved.status() == DeploymentStatus.SUCCESS) {
+            eventPublisher.publish(saved);
+        }
         return saved;
     }
 

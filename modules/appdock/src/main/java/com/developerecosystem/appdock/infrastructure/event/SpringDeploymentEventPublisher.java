@@ -4,6 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 import com.developerecosystem.appdock.application.deployment.DeploymentEventPublisher;
 import com.developerecosystem.appdock.domain.deployment.Deployment;
+import com.developerecosystem.appdock.domain.deployment.DeploymentStatus;
 import com.developerecosystem.shared.event.DeploymentCompletedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,10 @@ public class SpringDeploymentEventPublisher implements DeploymentEventPublisher 
 
     @Override
     public void publish(Deployment deployment) {
+        if (deployment.status() != DeploymentStatus.SUCCESS) {
+            return;
+        }
+
         eventPublisher.publishEvent(new DeploymentCompletedEvent(
                 deployment.id(),
                 deployment.projectId(),
