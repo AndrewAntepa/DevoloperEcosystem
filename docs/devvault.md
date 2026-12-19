@@ -78,12 +78,41 @@ package and injects `Optional<MonitoringSummaryApi>`. Without a DevPulse bean th
 verify that a logical `projectId` belongs to the current user without accessing
 DevVault internals.
 
+## Project notes API
+
+Base path: `/api/v1/devvault/projects/{projectId}/notes`
+
+All endpoints require a Bearer JWT and verify both project ownership and note
+ownership. Notes have one of three types: `NOTE`, `DOC`, `ADR`.
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/` | Creates a note for an owned project |
+| `GET` | `/` | Lists notes ordered by `updatedAt` desc; optional `?type=NOTE\|DOC\|ADR` |
+| `PUT` | `/{noteId}` | Updates `type`, `title` and `content` of an owned note |
+| `DELETE` | `/{noteId}` | Deletes an owned note |
+
+```json
+{
+  "type": "ADR",
+  "title": "Use modular monolith",
+  "content": "Decision context and consequences..."
+}
+```
+
+Foreign projects or notes return `404 Not Found`. Deleting a project cascades to
+its notes via the database foreign key.
+
 ## Database
 
 - Schema: `devvault`
-- Migration: `modules/devvault/src/main/resources/db/migration/devvault/V1__create_projects.sql`
+- Migrations:
+  - `V1__create_projects.sql`
+  - `V2__add_indexes.sql`
+  - `V3__create_project_notes.sql`
 - Flyway history: isolated in the `devvault` schema
-- Table: `devvault.projects`
+- Tables: `devvault.projects`, `devvault.project_notes` (FK to projects with
+  `ON DELETE CASCADE`, index on `(owner_id, project_id, updated_at)`)
 
 The module stores `owner_id` as a plain UUID. There is intentionally no foreign
 key to `core.users`: modules are data-isolated and may only reference each other

@@ -34,13 +34,51 @@ Response: `201 Created`.
 
 Base path: `/api/v1/safebox/releases`
 
+All endpoints require a Bearer JWT and are scoped to the current user's
+`ownerId`.
+
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/` | Lists releases; optional `?projectId=`, `?page=` (default 0), `?size=` (default 20, max 100) |
+| `POST` | `/` | Creates a release manually with optional `projectId`, `backupId` and PatchNote fields |
+| `PUT` | `/{releaseId}/patch-note` | Fills or updates PatchNote for any owned release |
+| `GET` | `/` | Lists releases with PatchNote; optional `?projectId=`, `?page=` (default 0), `?size=` (default 20, max 100) |
 
-Releases are created automatically from `DeploymentCompletedEvent`; there is no
-public create-release endpoint. The listener is idempotent by `deploymentId`,
-so a repeated event does not create a duplicate release.
+Releases are also created automatically from `DeploymentCompletedEvent`; the
+listener is idempotent by `deploymentId`, so a repeated event does not create a
+duplicate release. Automatic releases can be edited with the same
+`PUT /{releaseId}/patch-note` endpoint.
+
+### Create release
+
+```json
+{
+  "version": "2.0.0",
+  "projectId": "33333333-3333-3333-3333-333333333333",
+  "backupId": "66666666-6666-6666-6666-666666666666",
+  "summary": "Release summary",
+  "newFeatures": "What is new",
+  "bugFixes": "Fixed issues",
+  "knownIssues": "Known limitations"
+}
+```
+
+### PatchNote
+
+`PUT /api/v1/safebox/releases/{releaseId}/patch-note`
+
+```json
+{
+  "summary": "Release summary",
+  "newFeatures": "What is new",
+  "bugFixes": "Fixed issues",
+  "knownIssues": "Known limitations"
+}
+```
+
+`projectId` and `backupId` must belong to the current user, otherwise `404` is
+returned. A foreign release returns `404`. `GET /api/v1/safebox/releases`
+includes `summary`, `newFeatures`, `bugFixes`, `knownIssues` and `updatedAt`
+in every release object.
 
 ## AppDock integration
 
@@ -55,9 +93,13 @@ time.
 ## Database
 
 - Schema: `safebox`
-- Migration: `modules/safebox/src/main/resources/db/migration/safebox/V1__create_safebox_tables.sql`
+- Migrations:
+  - `V1__create_safebox_tables.sql`
+  - `V2__add_indexes.sql`
+  - `V3__add_release_patch_notes.sql`
 - Flyway history: isolated in the `safebox` schema
 - Tables:
   - `safebox.backups`
-  - `safebox.releases` with a nullable FK to `safebox.backups`
+  - `safebox.releases` with a nullable FK to `safebox.backups` and PatchNote
+    columns (`summary`, `new_features`, `bug_fixes`, `known_issues`, `updated_at`)
 - `deployment_id` is unique, and `project_id` has no cross-module FK.

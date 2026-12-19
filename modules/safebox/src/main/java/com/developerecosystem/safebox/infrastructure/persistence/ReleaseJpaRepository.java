@@ -1,11 +1,14 @@
 package com.developerecosystem.safebox.infrastructure.persistence;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ReleaseJpaRepository extends JpaRepository<ReleaseJpaEntity, UUID> {
+
+    Optional<ReleaseJpaEntity> findByIdAndOwnerId(UUID id, UUID ownerId);
 
     boolean existsByDeploymentId(UUID deploymentId);
 

@@ -7,6 +7,7 @@ import { errorText, formatDate } from "../utils/format";
 
 const CHECKSUM_PATTERN = "[a-fA-F0-9]{64}";
 const CHECKSUM_REGEX = /^[a-fA-F0-9]{64}$/;
+const MAX_PATCH_NOTE_FIELD = 10000;
 
 export default function SafeBoxPage() {
   const { projects, error: projectsError } = useProjects();
@@ -21,6 +22,22 @@ export default function SafeBoxPage() {
   const [checksum, setChecksum] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [releaseProjectId, setReleaseProjectId] = useState("");
+  const [releaseVersion, setReleaseVersion] = useState("1.0.0");
+  const [releaseBackupId, setReleaseBackupId] = useState("");
+  const [releaseSummary, setReleaseSummary] = useState("");
+  const [releaseNewFeatures, setReleaseNewFeatures] = useState("");
+  const [releaseBugFixes, setReleaseBugFixes] = useState("");
+  const [releaseKnownIssues, setReleaseKnownIssues] = useState("");
+  const [releaseSaving, setReleaseSaving] = useState(false);
+
+  const [editingPatchRelease, setEditingPatchRelease] = useState<Release | null>(null);
+  const [patchSummary, setPatchSummary] = useState("");
+  const [patchNewFeatures, setPatchNewFeatures] = useState("");
+  const [patchBugFixes, setPatchBugFixes] = useState("");
+  const [patchKnownIssues, setPatchKnownIssues] = useState("");
+  const [patchSaving, setPatchSaving] = useState(false);
 
   const loadBackups = useCallback(async () => {
     setBackupsLoading(true);
@@ -98,6 +115,104 @@ export default function SafeBoxPage() {
     }
   }
 
+  async function createRelease(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const version = releaseVersion.trim();
+    if (!version) {
+      setError("Версия релиза обязательна");
+      return;
+    }
+    if (version.length > 100) {
+      setError("Версия не должна превышать 100 символов");
+      return;
+    }
+    const patchFields = [
+      releaseSummary,
+      releaseNewFeatures,
+      releaseBugFixes,
+      releaseKnownIssues,
+    ];
+    if (patchFields.some((field) => field.length > MAX_PATCH_NOTE_FIELD)) {
+      setError("Поля PatchNote не должны превышать 10000 символов");
+      return;
+    }
+
+    setReleaseSaving(true);
+    setError(null);
+
+    try {
+      await api.post<Release>("/api/v1/safebox/releases", {
+        version,
+        projectId: releaseProjectId || undefined,
+        backupId: releaseBackupId || undefined,
+        summary: releaseSummary.trim() || undefined,
+        newFeatures: releaseNewFeatures.trim() || undefined,
+        bugFixes: releaseBugFixes.trim() || undefined,
+        knownIssues: releaseKnownIssues.trim() || undefined,
+      });
+      setReleaseVersion("1.0.0");
+      setReleaseSummary("");
+      setReleaseNewFeatures("");
+      setReleaseBugFixes("");
+      setReleaseKnownIssues("");
+      await loadReleases();
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setReleaseSaving(false);
+    }
+  }
+
+  function startEditPatchNote(release: Release) {
+    setEditingPatchRelease(release);
+    setPatchSummary(release.summary ?? "");
+    setPatchNewFeatures(release.newFeatures ?? "");
+    setPatchBugFixes(release.bugFixes ?? "");
+    setPatchKnownIssues(release.knownIssues ?? "");
+    setError(null);
+  }
+
+  function cancelEditPatchNote() {
+    setEditingPatchRelease(null);
+    setPatchSummary("");
+    setPatchNewFeatures("");
+    setPatchBugFixes("");
+    setPatchKnownIssues("");
+  }
+
+  async function savePatchNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPatchRelease) {
+      return;
+    }
+    const patchFields = [patchSummary, patchNewFeatures, patchBugFixes, patchKnownIssues];
+    if (patchFields.some((field) => field.length > MAX_PATCH_NOTE_FIELD)) {
+      setError("Поля PatchNote не должны превышать 10000 символов");
+      return;
+    }
+
+    setPatchSaving(true);
+    setError(null);
+
+    try {
+      await api.put<Release>(
+        `/api/v1/safebox/releases/${editingPatchRelease.id}/patch-note`,
+        {
+          summary: patchSummary.trim() || null,
+          newFeatures: patchNewFeatures.trim() || null,
+          bugFixes: patchBugFixes.trim() || null,
+          knownIssues: patchKnownIssues.trim() || null,
+        },
+      );
+      cancelEditPatchNote();
+      await loadReleases();
+    } catch (requestError) {
+      setError(errorText(requestError));
+    } finally {
+      setPatchSaving(false);
+    }
+  }
+
   function projectLabel(projectId: string | null): string {
     if (!projectId) {
       return "Без проекта";
@@ -115,7 +230,7 @@ export default function SafeBoxPage() {
         <div>
           <span className="eyebrow">SafeBox</span>
           <h1>Бэкапы и релизы</h1>
-          <p className="muted">Резервные копии проектов и история автоматических релизов.</p>
+          <p className="muted">Резервные копии проектов, релизы и PatchNote.</p>
         </div>
       </header>
 
@@ -235,6 +350,97 @@ export default function SafeBoxPage() {
         </div>
 
         <aside className="stack">
+          <form className="card" onSubmit={createRelease}>
+            <div className="card-heading">
+              <div>
+                <span className="eyebrow">Release · PatchNote</span>
+                <h2>Новый релиз</h2>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <label className="field">
+                <span>Версия</span>
+                <input
+                  value={releaseVersion}
+                  onChange={(event) => setReleaseVersion(event.target.value)}
+                  placeholder="1.0.0"
+                  maxLength={100}
+                  required
+                />
+              </label>
+
+              <ProjectSelect
+                projects={projects}
+                value={releaseProjectId}
+                onChange={setReleaseProjectId}
+                label="Проект (опционально)"
+                emptyLabel="Без проекта"
+              />
+
+              <label className="field">
+                <span>Бэкап (опционально)</span>
+                <select
+                  value={releaseBackupId}
+                  onChange={(event) => setReleaseBackupId(event.target.value)}
+                >
+                  <option value="">Без бэкапа</option>
+                  {backups.map((backup) => (
+                    <option key={backup.id} value={backup.id}>
+                      {backup.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field full">
+                <span>Summary</span>
+                <textarea
+                  value={releaseSummary}
+                  onChange={(event) => setReleaseSummary(event.target.value)}
+                  rows={2}
+                  maxLength={MAX_PATCH_NOTE_FIELD}
+                />
+              </label>
+
+              <label className="field full">
+                <span>Новые возможности</span>
+                <textarea
+                  value={releaseNewFeatures}
+                  onChange={(event) => setReleaseNewFeatures(event.target.value)}
+                  rows={2}
+                  maxLength={MAX_PATCH_NOTE_FIELD}
+                />
+              </label>
+
+              <label className="field full">
+                <span>Исправления</span>
+                <textarea
+                  value={releaseBugFixes}
+                  onChange={(event) => setReleaseBugFixes(event.target.value)}
+                  rows={2}
+                  maxLength={MAX_PATCH_NOTE_FIELD}
+                />
+              </label>
+
+              <label className="field full">
+                <span>Известные проблемы</span>
+                <textarea
+                  value={releaseKnownIssues}
+                  onChange={(event) => setReleaseKnownIssues(event.target.value)}
+                  rows={2}
+                  maxLength={MAX_PATCH_NOTE_FIELD}
+                />
+              </label>
+            </div>
+
+            <div className="form-actions">
+              <button type="submit" className="button primary" disabled={releaseSaving}>
+                {releaseSaving ? "Сохраняем..." : "Создать релиз"}
+              </button>
+            </div>
+          </form>
+
           <div className="card">
             <div className="section-heading">
               <h2>Релизы</h2>
@@ -242,7 +448,7 @@ export default function SafeBoxPage() {
             </div>
 
             <div className="notice">
-              Релизы создаются автоматически после успешного деплоя в AppDock.
+              Релизы создаются автоматически после успешного деплоя в AppDock или вручную.
             </div>
 
             {releasesLoading ? (
@@ -262,12 +468,98 @@ export default function SafeBoxPage() {
                         deployment: {shortId(release.deploymentId)} · backup:{" "}
                         {shortId(release.backupId)} · {formatDate(release.releasedAt)}
                       </span>
+                      {release.summary ? <p>{release.summary}</p> : null}
+                      {release.newFeatures ? (
+                        <p className="small">
+                          <strong>Новые возможности:</strong> {release.newFeatures}
+                        </p>
+                      ) : null}
+                      {release.bugFixes ? (
+                        <p className="small">
+                          <strong>Исправления:</strong> {release.bugFixes}
+                        </p>
+                      ) : null}
+                      {release.knownIssues ? (
+                        <p className="small">
+                          <strong>Известные проблемы:</strong> {release.knownIssues}
+                        </p>
+                      ) : null}
+                      <div className="card-actions">
+                        <button
+                          type="button"
+                          className="button ghost small"
+                          onClick={() => startEditPatchNote(release)}
+                        >
+                          Редактировать PatchNote
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))}
               </div>
             )}
           </div>
+
+          {editingPatchRelease ? (
+            <form className="card" onSubmit={savePatchNote} aria-label="Редактирование PatchNote">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">PatchNote</span>
+                  <h2>v{editingPatchRelease.version}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Закрыть PatchNote"
+                  onClick={cancelEditPatchNote}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="form">
+                <label className="field">
+                  <span>Summary</span>
+                  <textarea
+                    value={patchSummary}
+                    onChange={(event) => setPatchSummary(event.target.value)}
+                    rows={2}
+                    maxLength={MAX_PATCH_NOTE_FIELD}
+                  />
+                </label>
+                <label className="field">
+                  <span>Новые возможности</span>
+                  <textarea
+                    value={patchNewFeatures}
+                    onChange={(event) => setPatchNewFeatures(event.target.value)}
+                    rows={2}
+                    maxLength={MAX_PATCH_NOTE_FIELD}
+                  />
+                </label>
+                <label className="field">
+                  <span>Исправления</span>
+                  <textarea
+                    value={patchBugFixes}
+                    onChange={(event) => setPatchBugFixes(event.target.value)}
+                    rows={2}
+                    maxLength={MAX_PATCH_NOTE_FIELD}
+                  />
+                </label>
+                <label className="field">
+                  <span>Известные проблемы</span>
+                  <textarea
+                    value={patchKnownIssues}
+                    onChange={(event) => setPatchKnownIssues(event.target.value)}
+                    rows={2}
+                    maxLength={MAX_PATCH_NOTE_FIELD}
+                  />
+                </label>
+                <button type="submit" className="button primary" disabled={patchSaving}>
+                  {patchSaving ? "Сохраняем..." : "Сохранить PatchNote"}
+                </button>
+              </div>
+            </form>
+          ) : null}
         </aside>
       </div>
     </section>

@@ -1,11 +1,14 @@
 package com.developerecosystem.safebox.domain.release;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ReleaseRepository {
 
     Release save(Release release);
+
+    Optional<Release> findByIdAndOwnerId(UUID id, UUID ownerId);
 
     boolean existsByDeploymentId(UUID deploymentId);
 

@@ -195,10 +195,10 @@ class PostgresAndRedisIntegrationTest {
 
     private void assertCoreAndModuleMigrationsRan() {
         assertThat(maxMigrationVersion("core")).isEqualTo("1");
-        assertThat(maxMigrationVersion("devvault")).isEqualTo("2");
+        assertThat(maxMigrationVersion("devvault")).isEqualTo("3");
         assertThat(maxMigrationVersion("devpulse")).isEqualTo("2");
         assertThat(maxMigrationVersion("appdock")).isEqualTo("2");
-        assertThat(maxMigrationVersion("safebox")).isEqualTo("2");
+        assertThat(maxMigrationVersion("safebox")).isEqualTo("3");
     }
 
     private String maxMigrationVersion(String schema) {
@@ -210,6 +210,7 @@ class PostgresAndRedisIntegrationTest {
 
     private void assertCompositeIndexesExist() {
         assertThat(indexExists("devvault", "ix_devvault_projects_owner_created")).isTrue();
+        assertThat(indexExists("devvault", "ix_devvault_project_notes_owner_project_updated")).isTrue();
         assertThat(indexExists("devpulse", "ix_devpulse_monitored_services_owner_created")).isTrue();
         assertThat(indexExists("appdock", "ix_appdock_deployments_owner_deployed")).isTrue();
         assertThat(indexExists("appdock", "ix_appdock_deployments_owner_project_deployed")).isTrue();
